@@ -254,6 +254,7 @@ inline void stat_end(bool ok, uint32_t now) {
   const uint32_t took = now - requested_ms;
   stat_last_ms = took; if (took > stat_slowest_ms) stat_slowest_ms = took;
   if (ok) ++stat_ok; else ++stat_failed;
+  if (ok && onx_companion::owns(requested_url)) onx_companion::recovered();
 }
 inline bool downloading{false}, artwork_refresh_pending{false};
 // The integration's lyrics backdrop download (packages/room_companion/panel.yaml).
@@ -291,18 +292,34 @@ inline std::string artwork_url(const std::string &origin, const std::string &pic
 inline std::string media_art_url(const std::string &origin, const std::string &entity, const std::string &picture, int size) {
   if (artwork_url(origin, picture).empty()) return "";
   const std::string local = onx_companion::cover_url(entity, picture, size, size, "&mode=fit");
-  return local.empty() ? artwork_url(origin, picture) : local;
+  if (!local.empty()) return local;
+  // Never fall back to an unauthenticated proxy path (a vacuum map's camera):
+  // Home Assistant always answers 403. Nothing is drawn, so the slot shows
+  // the entity's other information instead.
+  if (!authorized_proxy(picture)) return "";
+  return artwork_url(origin, picture);
 }
 // Camera previews from Room Companion: sized to the camera frame (fit inside
 // camera_box x camera_box), from the latest frame Home Assistant keeps ready.
 // camera_live: the panel's live view goes through Room Companion.
 inline int camera_box = 320;
 inline std::function<bool()> camera_live;
+// A Home Assistant camera/image proxy path works only with its access token.
+inline bool authorized_proxy(const std::string &picture) {
+  const bool proxy = picture.find("/api/camera_proxy") != std::string::npos ||
+                     picture.find("/api/image_proxy") != std::string::npos;
+  return !proxy || picture.find("token=") != std::string::npos;
+}
 inline std::string camera_picture_url(const std::string &origin, const std::string &entity, const std::string &picture) {
   if (artwork_url(origin, picture).empty()) return "";
   const std::string local = onx_companion::camera_url(entity, camera_box, camera_box, false,
                                                         entity.rfind("camera.", 0) == 0 && camera_live && camera_live());
-  return local.empty() ? artwork_url(origin, picture) : local;
+  if (!local.empty()) return local;
+  // Never fall back to an unauthenticated proxy path (a vacuum map's camera):
+  // Home Assistant always answers 403. Nothing is drawn, so the slot shows
+  // the entity's other information instead.
+  if (!authorized_proxy(picture)) return "";
+  return artwork_url(origin, picture);
 }
 // A vacuum's map (Xiaomi Cloud Map Extractor camera, saved as its secondary
 // entity) is shown through the camera path: art_entity() names the camera
@@ -333,6 +350,7 @@ inline std::string camera_stream_url(const std::string &origin, const std::strin
   if (artwork_url(origin, picture).empty()) return "";
   const std::string local = onx_companion::camera_url(entity, camera_box, camera_box, true, false);
   if (!local.empty()) return local;
+  if (!authorized_proxy(picture)) return "";
   std::string url = artwork_url(origin, picture);
   const size_t pos = url.find("/api/camera_proxy/");
   if (pos == std::string::npos) return "";

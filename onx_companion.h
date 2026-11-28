@@ -104,6 +104,11 @@ inline void fail() {
   std::lock_guard<std::mutex> g(lock());
   if (!stored().empty()) { failed_at() = now_ms(); failing() = true; }
 }
+// Home Assistant answered a Room Companion request: end the pause early.
+inline void recovered() {
+  std::lock_guard<std::mutex> g(lock());
+  failing() = false;
+}
 
 // Empty clears it. Returns false for an invalid URL.
 inline bool set(std::string url) {
@@ -157,7 +162,9 @@ inline std::string camera_url(const std::string &entity, int w, int h, bool stre
   // Image entities (a vacuum map) have snapshots only.
   const bool image = entity.rfind("image.", 0) == 0;
   if ((entity.rfind("camera.", 0) != 0 && !image) || (image && stream) || !entity_ok(entity)) return {};
-  const auto b = base();
+  // configured(), not base(): a failed icon download must not pause cameras and
+  // maps; their downloads have their own retry backoff.
+  const auto b = configured();
   if (b.empty()) return b;
   return b + (stream ? "/stream/" : "/snapshot/") + entity + "?w=" + std::to_string(w) + "&h=" + std::to_string(h) +
          (live ? "&live=1" : "");

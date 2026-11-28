@@ -412,6 +412,7 @@ static uint8_t *fetch_emoji(KeepAliveClient &ka, const std::string &stem, const 
       stats.reused = out.reused;
       stats.backup = (i > 0);
       stats.host = out.host;
+      ::onx_companion::recovered();
       if (pixels) return pixels;
     } else {
       stats.attempts += out.attempts;
@@ -457,6 +458,7 @@ static uint8_t *fetch_bitmap(KeepAliveClient &ka, const std::string &icon, bool 
       stats.raster_ms = millis() - r0;
       stats.bytes = out.bytes;
       stats.host = out.host;
+      ::onx_companion::recovered();
       if (pixels) return pixels;
     } else {
       if (out.cancelled) { was_cancelled = true; error = "cancelled"; return nullptr; }

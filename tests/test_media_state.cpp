@@ -58,7 +58,7 @@ int main() {
   assert(onx_companion::set(""));
   assert(camera_snapshot_url(origin, "camera.front", "/api/camera_proxy/camera.front?token=abc", 0) == origin + "/api/camera_proxy/camera.front?token=abc");
   assert(camera_snapshot_url(origin, "camera.front", "/api/camera_proxy/camera.front?token=abc", 3) == origin + "/api/camera_proxy/camera.front?token=abc&_onx=3");
-  assert(camera_snapshot_url(origin, "camera.front", "/api/camera_proxy/camera.front", 2) == origin + "/api/camera_proxy/camera.front?_onx=2");
+  assert(camera_snapshot_url(origin, "camera.front", "/api/camera_proxy/camera.front", 2).empty());  // No token: 403.
   assert(camera_snapshot_url(origin, "camera.front", "", 2).empty());
   assert(camera_stream_url(origin, "camera.front", "/api/camera_proxy/camera.front?token=abc") == origin + "/api/camera_proxy_stream/camera.front?token=abc");
   assert(camera_stream_url(origin, "camera.front", "https://example.com/snap.jpg").empty());
@@ -75,8 +75,15 @@ int main() {
   assert(camera_of_url(snap) == "camera.front" && camera_of_url(mjpeg) == "camera.front");
   assert(same_camera(snap, origin + "/api/camera_proxy/camera.front?token=abc"));
   assert(camera_snapshot_url(origin, "camera.front", "None", 1).empty());  // No picture: nothing to show.
+  // A failed icon download pauses base() but not camera and map snapshots.
+  onx_companion::fail();
+  assert(onx_companion::base().empty());
+  assert(camera_snapshot_url(origin, "camera.map", "/api/camera_proxy/camera.map", 1).rfind("http://ha.local:8123/api/room_companion/tok/snapshot/camera.map?", 0) == 0);
+  onx_companion::recovered();
+  assert(!onx_companion::base().empty());
   camera_live = nullptr;
   assert(onx_companion::set(""));
+  assert(camera_snapshot_url(origin, "camera.map", "/api/camera_proxy/camera.map", 1).empty());  // Map, no integration.
   Progress p;
   p.set_state("playing", 1000); p.set_duration(200); p.set_position(20, 1000); p.set_updated_at(1000);
   auto view = p.view(2000, 1005.5, true);
