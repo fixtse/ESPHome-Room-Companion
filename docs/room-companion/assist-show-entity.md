@@ -31,7 +31,8 @@ Assign the panel to an area so Home Assistant knows where a request came from.
 > **Page** select for a page, its **Preset** select for a preset.
 
 **Built-in agent.** A conversation-triggered automation acts on the panel that
-heard the request (`trigger.device_id`). This one understands English and
+heard the request (`trigger.device_id`). When another device heard it (a Voice
+PE, a phone satellite), it uses the panel in that device's area. This one understands English and
 Spanish:
 
 - "show calentador", "muestra scroll y zoom": opens an entity (Show entity).
@@ -40,8 +41,9 @@ Spanish:
 
 Spoken names match the select's options ignoring case, punctuation, leading
 articles, `&`/"and"/"y" and `+`/"plus", so "show the scroll and zoom" finds
-`Scroll & Zoom` and "show timer 2" finds `Timer (2)`. Without a device (typed
-Assist, the companion app) it uses the panel only if there is exactly one. When
+`Scroll & Zoom` and "show timer 2" finds `Timer (2)`. If that area has no panel
+or more than one, or there is no device (typed Assist, the companion app), it
+uses the panel only if there is exactly one in the house. When
 nothing matches it says so instead of "Done".
 
 ```yaml
@@ -63,10 +65,14 @@ variables:
     {%- elif t is search('\\b(page|p[aá]gina)\\b') %}page
     {%- else %}entity{% endif %}
   panel: >-
-    {% set src = device_entities(trigger.device_id) if trigger.device_id
-                 else integration_entities('esphome') %}
-    {% set found = src | select('match', 'select\\..*_show_entity$') | list %}
-    {{ found[0] if found | length == 1 else '' }}
+    {% set pat = 'select\\..*_show_entity$' %}
+    {% set esp = integration_entities('esphome') | select('match', pat) | list %}
+    {% set dev = trigger.device_id %}
+    {% set own = (device_entities(dev) if dev else []) | select('match', pat) | list %}
+    {% set room = area_id(dev) if dev else none %}
+    {% set near = (area_entities(room) if room else []) | select('in', esp) | list %}
+    {{ (own or (near if near | length == 1 else [])
+            or (esp if esp | length == 1 else [])) | first | default('') }}
   target: >-
     {% if panel %}{{ panel[:-12] ~ {'entity': '_show_entity', 'page': '_page',
                                     'preset': '_preset'}[kind] }}{% endif %}
@@ -113,6 +119,11 @@ Notes:
   it.
 - Pages need the word "page"/"página" and presets "preset"/"modo"; a page and an
   entity with the same name are told apart that way.
+- Sentence triggers run before any conversation agent, even an LLM agent with
+  "Prefer handling commands locally" off. With an LLM agent such as Zero, a
+  request this recipe can't resolve gets its "could not find" reply instead of
+  the agent's handling (for example of a misheard name), so leave the recipe
+  out, or drop its `show`/`muestra` sentences, if you rely on the agent.
 - Speech-to-Phrase does not learn wildcard sentences, so this needs a full
   speech-to-text engine (Home Assistant Cloud, Whisper, Azure and others).
 - Tested with typed text sent as if from the 3.5" panel, not by voice on the
