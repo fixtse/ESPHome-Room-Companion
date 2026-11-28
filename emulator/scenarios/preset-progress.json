@@ -1,0 +1,12 @@
+{
+ "_comment": "The card shown while a preset is applied.",
+ "entities": [
+  {"entity_id": "light.living_room", "name": "Living room", "state": "on", "brightness": 180}
+ ],
+ "pages": [
+  {"name": "lights", "kind": "single", "entities": ["light.living_room"]}
+ ],
+ "screens": [
+  {"name": "preset-progress", "entity": "light.living_room", "busy": {"name": "Evening", "done": 3, "total": 8}}
+ ]
+}

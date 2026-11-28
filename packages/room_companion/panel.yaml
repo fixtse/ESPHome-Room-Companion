@@ -555,6 +555,20 @@ interval:
               onx_render::style_image_recolor_opa(icon, tint ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
             }
           }
+          // Progress card while a preset is applied.
+          if (!onx_presets::applying.empty()) {
+            static size_t shown_done = SIZE_MAX;
+            static std::string shown_name;
+            const size_t done = onx_presets::apply_done();
+            if (!onx_panel_detail::busy_visible() || done != shown_done || shown_name != onx_presets::applying) {
+              shown_done = done;
+              shown_name = onx_presets::applying;
+              onx_panel_detail::busy("Applying preset", shown_name, int(done), int(onx_presets::apply_total));
+              id(ui_presenter)->notify_user_activity();
+            }
+          } else if (onx_panel_detail::busy_visible()) {
+            onx_panel_detail::busy_hide();
+          }
           // "Page" select: keep its options and the shown page current (1 s).
           static uint32_t last_page_sync = 0;
           if (millis() - last_page_sync >= 1000) {
@@ -578,7 +592,10 @@ interval:
               pending_since = millis();
             }
             const bool differs = titles != page_options || names != entity_options;
-            const bool settled = millis() - pending_since >= 10000 && !onx_assist::running() && !onx_assist::overlay_visible();
+            // After a preset the new options go out at once, with its one reconnect.
+            const bool preset_done = onx_presets::release_hold_pending;
+            const bool settled = preset_done ||
+                (millis() - pending_since >= 10000 && !onx_assist::running() && !onx_assist::overlay_visible());
             if (differs && (first || settled)) {
               page_options = std::move(titles);
               entity_options = std::move(names);
@@ -592,6 +609,12 @@ interval:
               id(panel_entity_select)->traits.set_options(entity_list);
               if (!first) custom_logic::disconnect_all_clients_for_refresh(id(api_server));
               first = false;
+            }
+            // Lift the preset's reconnect hold (also if an apply stalls for 60 s).
+            if (preset_done || (custom_logic::api_refresh_hold && !onx_presets::applying.empty() &&
+                                millis() - onx_presets::apply_started >= 60000)) {
+              onx_presets::release_hold_pending = false;
+              custom_logic::api_refresh_hold = false;
             }
             const int config = onx_panel_pages::configured(
                 id(ui_presenter)->get_normal_device_entity_id(id(normal_device_selected_index)));

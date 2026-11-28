@@ -57,6 +57,12 @@ inline std::vector<Summary> summaries;
 inline std::string active;     // Last preset applied completely; empty after manual edits.
 inline std::string applying;   // Preset whose slots are still queued.
 inline size_t apply_total{0}, apply_failed{0};
+inline uint32_t apply_started{0};
+// The apply finished; the panel publishes its select options, then lifts
+// custom_logic::api_refresh_hold so Home Assistant reconnects only once.
+inline bool release_hold_pending{false};
+// Slots saved so far of the preset being applied.
+inline size_t apply_done();
 inline bool loaded{false};
 inline esphome::onx_config_web::ConfigWeb *web{nullptr};
 inline esphome::select::Select *selector{nullptr};
@@ -463,6 +469,7 @@ inline void finish(const std::string &name) {
   if (apply_pages) apply_pages(pending_pages);
   pending_pages.clear();
   applying.clear();
+  release_hold_pending = true;
   persist_active();
   publish_select();
 }
@@ -524,6 +531,9 @@ inline std::string apply(const std::string &raw_name) {
   }
   web->clear_internal();  // A newer apply replaces an unfinished one.
   applying = name;
+  apply_started = esphome::millis();
+  release_hold_pending = false;
+  custom_logic::api_refresh_hold = true;
   apply_total = queries.size();
   apply_failed = 0;
   for (auto &query : queries) web->enqueue_internal(std::move(query));
@@ -534,6 +544,12 @@ inline std::string apply(const std::string &raw_name) {
   ESP_LOGI(TAG, "Applying preset \"%s\": %u slots change", name.c_str(), unsigned(apply_total));
   publish_select();
   return "";
+}
+
+inline size_t apply_done() {
+  if (applying.empty() || web == nullptr) return apply_total;
+  const size_t remaining = web->internal_pending();  // Includes the final preset_done.
+  return remaining > apply_total ? 0 : apply_total - (remaining > 0 ? remaining - 1 : 0);
 }
 
 // Results of the queued slot saves.

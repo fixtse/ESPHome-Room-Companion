@@ -280,7 +280,7 @@ esphome::onx_storage::NormalLightState light_of(const std::string &entity) {
 // centre: the notification centre opened over the main page.
 // toast: a notification banner {"title", "body"}, as show_message adds one.
 struct Shot { std::string name, entity; bool detail{false}; std::string timer; bool media{false}, centre{false};
-              std::string toast_title, toast_body; };
+              std::string toast_title, toast_body; std::string busy_name; int busy_done{0}, busy_total{0}; };
 std::vector<Shot> load_scenario(const std::string &path) {
   JsonDocument &doc = scenario_doc;
   if (deserializeJson(doc, read_file(path))) { std::fprintf(stderr, "cannot parse %s\n", path.c_str()); std::exit(2); }
@@ -461,6 +461,8 @@ std::vector<Shot> load_scenario(const std::string &path) {
     Shot shot{x["name"] | "screen", x["entity"] | (pages.empty() ? "" : pages.front().entity.c_str()), false};
     shot.timer = x["timer"] | ""; shot.media = x["media"] | false; shot.centre = x["centre"] | false;
     shot.toast_title = x["toast"]["title"] | ""; shot.toast_body = x["toast"]["body"] | "";
+    // "busy": the preset progress card {"name", "done", "total"}.
+    shot.busy_name = x["busy"]["name"] | ""; shot.busy_done = x["busy"]["done"] | 0; shot.busy_total = x["busy"]["total"] | 0;
     pages.push_back(shot);
   }
   return pages;
@@ -558,6 +560,8 @@ void show(const Shot &shot) {
   if (!shot.toast_body.empty()) center.add(shot.toast_title, shot.toast_body, 30, "", esphome::millis());
   else center.hide_toast();
   onx_notification_ui::refresh();
+  if (!shot.busy_name.empty()) onx_panel_detail::busy("Applying preset", shot.busy_name, shot.busy_done, shot.busy_total);
+  else onx_panel_detail::busy_hide();
   write_preview(shot);
 }
 

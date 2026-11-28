@@ -547,6 +547,86 @@ inline void toast(const std::string &message) {
   lv_timer_reset(toast_timer);
   lv_timer_resume(toast_timer);
 }
+// Full-screen "working" card (e.g. while a preset is applied): a turning arc,
+// a title, a name and done/total progress. Absorbs touches while shown.
+inline lv_obj_t *busy_scrim = nullptr, *busy_arc = nullptr, *busy_title = nullptr, *busy_name = nullptr,
+                *busy_bar = nullptr, *busy_count = nullptr, *busy_card = nullptr;
+inline void busy(const std::string &title, const std::string &name, int done, int total) {
+  if (busy_scrim == nullptr) {
+    busy_scrim = lv_obj_create(lv_layer_top());
+    lv_obj_remove_style_all(busy_scrim);
+    lv_obj_add_flag(busy_scrim, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_remove_flag(busy_scrim, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_color(busy_scrim, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(busy_scrim, LV_OPA_60, 0);
+    lv_obj_t *card = busy_card = lv_obj_create(busy_scrim);
+    lv_obj_remove_flag(card, static_cast<lv_obj_flag_t>(LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE));
+    lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(card, 0, 0);
+    lv_obj_set_style_radius(card, P(18), 0);
+    lv_obj_set_style_pad_all(card, P(18), 0);
+    lv_obj_set_style_pad_row(card, P(8), 0);
+    lv_obj_set_width(card, std::min(W - P(48), P(260)));
+    lv_obj_set_height(card, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(card, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(card, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_center(card);
+    busy_arc = lv_arc_create(card);
+    lv_obj_remove_flag(busy_arc, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_remove_style(busy_arc, nullptr, LV_PART_KNOB);
+    lv_obj_set_size(busy_arc, P(48), P(48));
+    lv_arc_set_bg_angles(busy_arc, 0, 360);
+    lv_arc_set_angles(busy_arc, 0, 90);
+    lv_obj_set_style_arc_width(busy_arc, P(5), LV_PART_MAIN);
+    lv_obj_set_style_arc_width(busy_arc, P(5), LV_PART_INDICATOR);
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, busy_arc);
+    lv_anim_set_values(&a, 0, 360);
+    lv_anim_set_duration(&a, 1000);
+    lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+    lv_anim_set_exec_cb(&a, [](void *o, int32_t v) { lv_arc_set_rotation(static_cast<lv_obj_t *>(o), v); });
+    lv_anim_start(&a);
+    busy_title = lv_label_create(card);
+    lv_obj_set_style_text_font(busy_title, fonts.body, 0);
+    busy_name = lv_label_create(card);
+    lv_obj_set_style_text_font(busy_name, fonts.title, 0);
+    lv_obj_set_width(busy_name, LV_PCT(100));
+    lv_obj_set_style_text_align(busy_name, LV_TEXT_ALIGN_CENTER, 0);
+    lv_label_set_long_mode(busy_name, LV_LABEL_LONG_MODE_DOTS);
+    busy_bar = lv_bar_create(card);
+    lv_obj_set_size(busy_bar, LV_PCT(100), P(6));
+    busy_count = lv_label_create(card);
+    lv_obj_set_style_text_font(busy_count, fonts.small, 0);
+  }
+  lv_obj_set_size(busy_scrim, W, H);
+  lv_obj_set_style_bg_color(busy_card, lv_color_hex(CARD()), 0);
+  lv_obj_set_style_arc_color(busy_arc, lv_color_hex(soft()), LV_PART_MAIN);
+  lv_obj_set_style_arc_color(busy_arc, lv_color_hex(accent()), LV_PART_INDICATOR);
+  lv_obj_set_style_text_color(busy_title, lv_color_hex(TEXT()), 0);
+  lv_obj_set_style_text_color(busy_name, lv_color_hex(TEXT()), 0);
+  lv_obj_set_style_bg_color(busy_bar, lv_color_hex(soft()), LV_PART_MAIN);
+  lv_obj_set_style_bg_color(busy_bar, lv_color_hex(accent()), LV_PART_INDICATOR);
+  lv_obj_set_style_text_color(busy_count, lv_color_hex(SOFT_TEXT()), 0);
+  lv_label_set_text(busy_title, title.c_str());
+  lv_label_set_text(busy_name, name.c_str());
+  const bool counted = total > 0;
+  if (counted) {
+    lv_bar_set_range(busy_bar, 0, total);
+    lv_bar_set_value(busy_bar, std::clamp(done, 0, total), LV_ANIM_OFF);
+    lv_label_set_text_fmt(busy_count, "%d of %d", std::clamp(done, 0, total), total);
+    lv_obj_remove_flag(busy_bar, LV_OBJ_FLAG_HIDDEN);
+  } else {
+    lv_label_set_text(busy_count, "Please wait...");
+    lv_obj_add_flag(busy_bar, LV_OBJ_FLAG_HIDDEN);
+  }
+  lv_obj_remove_flag(busy_scrim, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_move_foreground(busy_scrim);
+}
+inline void busy_hide() {
+  if (busy_scrim != nullptr) lv_obj_add_flag(busy_scrim, LV_OBJ_FLAG_HIDDEN);
+}
+inline bool busy_visible() { return busy_scrim != nullptr && !lv_obj_has_flag(busy_scrim, LV_OBJ_FLAG_HIDDEN); }
 inline lv_obj_t *chip(lv_obj_t *parent, int x, int y, int w, int h, const std::string &caption, bool selected,
                       std::function<void()> fn) {
   lv_obj_t *b = button(parent, x, y, w, h, h / 2, selected ? soft() : CONTROL(), caption, fonts.small,

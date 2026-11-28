@@ -607,6 +607,9 @@ static bool ha_ws_device10_power = false;
 #endif
 static esphome::api::APIServer *api_refresh_disconnect_server = nullptr;
 static bool api_refresh_disconnect_pending = false;
+// While set (a preset is being applied) refresh requests wait, so Home
+// Assistant reconnects once when it is cleared instead of after every change.
+inline bool api_refresh_hold = false;
 
 inline size_t api_connected_client_count(esphome::api::APIServer *api_server) {
   if (api_server == nullptr) {
@@ -622,7 +625,7 @@ inline size_t api_connected_client_count(esphome::api::APIServer *api_server) {
 }
 
 inline void process_pending_api_client_refresh() {
-  if (!api_refresh_disconnect_pending) {
+  if (!api_refresh_disconnect_pending || api_refresh_hold) {
     return;
   }
   esphome::api::APIServer *api_server = api_refresh_disconnect_server;
