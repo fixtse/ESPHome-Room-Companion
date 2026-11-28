@@ -236,6 +236,10 @@ the same name) and `delete_preset` removes one. The select shows **Custom** when
 the controls match no saved preset. When the list of presets changes, Home
 Assistant reconnects to the panel briefly so the select shows the new options.
 
+Expose the **Preset** select to Assist to switch presets by voice (*“switch to
+the evening preset”*); see
+[Control the panel with Assist](room-companion/assist-show-entity.md).
+
 ## Home Assistant connection
 
 The **Home Assistant** section lets your browser sign in to search entities and

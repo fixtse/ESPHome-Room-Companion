@@ -1,4 +1,4 @@
-# Assist: show pages and entities, switch presets
+# Control the panel with Assist
 
 Expose three of the panel's selects to Assist (**Settings → Voice assistants →
 Expose**) and a conversation agent can drive the panel without exposing each

@@ -5,11 +5,13 @@
 Turn a rectangular OpenNextion touchscreen into a dedicated control panel for a
 room. Dim the lights from your bedside, start a playlist in the kitchen, talk to
 Home Assistant Assist, or see who’s at the door without reaching for your phone.
+Ask Assist to *“show the thermostat”*, *“show the kitchen page”* or *“switch to
+the evening preset”* and the panel you spoke to does it.
 Choose the controls you want on screen and arrange them around your routine.
 
 Made by [fixtSE](https://fixtse.com/).
 
-[Key features](#key-features) · [Get started](#get-started) · [User guide](docs/web-configuration.md) · [Firmware releases](https://github.com/fixtse/esp-ota/releases) · [All guides](#find-your-guide) · [Home Assistant integration](https://github.com/fixtse/ha-room-companion)
+[Key features](#key-features) · [Get started](#get-started) · [User guide](docs/web-configuration.md) · [Firmware releases](https://github.com/fixtse/esp-ota/releases) · [Voice control](docs/room-companion/assist-show-entity.md) · [All guides](#find-your-guide) · [Home Assistant integration](https://github.com/fixtse/ha-room-companion)
 
 ## Key features
 
@@ -151,6 +153,15 @@ the [fixtSE ImmichFrame fork](https://github.com/fixtse/ImmichFrame):
 
 ### Voice Assist, wake word & ambient sound
 
+- **Control the panel with your voice.** Ask Assist to open any entity on the
+  panel (*“show calentador”*), show a page (*“show the bedroom page”*) or switch
+  presets (*“switch to the evening preset”*), in English or Spanish. The panel
+  that heard you responds, with no need to say “on the panel” or to expose each
+  entity: three selects (**Show entity**, **Page**, **Preset**) cover
+  everything on the panel. The Assist overlay closes as soon as the change is
+  made. Works with LLM conversation agents and, through a ready-made
+  automation, with Home Assistant’s built-in agent. See
+  [Control the panel with Assist](docs/room-companion/assist-show-entity.md).
 - **Home Assistant Assist satellite.** With a compatible PDM microphone and I²S
   speaker, tap **Talk**, press the board’s **BOOT** button, trigger the Home
   Assistant **Talk** entity, or use a wake word to speak a request, view live
@@ -203,10 +214,6 @@ the [fixtSE ImmichFrame fork](https://github.com/fixtse/ImmichFrame):
   **Screen Off**, **Low Power Sleep**, **Idle screen**, **Streamed page**,
   **Preset**, **Talk**, **Microphone muted**, **Speaker**, and **Firmware
   Update**.
-- **Assist control.** Expose the **Page**, **Show entity** and **Preset**
-  selects and Assist can show a page, open any configured entity's detail
-  screen or switch presets; the Assist overlay closes once the change is done.
-  See [Assist: show pages and entities](docs/room-companion/assist-show-entity.md).
 
 ### Browser setup, backups & maintenance
 
@@ -271,6 +278,7 @@ in Home Assistant for available updates. [Setup and update guide](docs/setup.md#
 | Show reminders, photos, or calendar events | [Display notifications](docs/display-notifications.md) |
 | Customize icons, album art, emoji, or synced lyrics | [Icons and media](docs/icons-and-media.md) · [Synced lyrics](docs/lyrics.md) · [Fonts & emoji](docs/display-fonts.md) |
 | Print a desktop case | [Enclosure downloads and assembly](hardware/enclosures/README.md) |
+| Control the panel by voice (show entities, pages, presets) | [Control the panel with Assist](docs/room-companion/assist-show-entity.md) |
 | Connect the microphone and speaker or set up wake word | [Hardware and Assist](docs/room-companion/hardware-and-assist.md#commissioning) |
 | Show a Home Assistant dashboard | [Dashboard streaming](docs/room-companion/dashboard-stream.md) |
 | Watch and listen to cameras live (WebRTC Camera, Frigate, go2rtc) | [Live cameras](docs/room-companion/dashboard-stream.md#live-cameras) |

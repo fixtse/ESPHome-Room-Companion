@@ -89,6 +89,10 @@ While Assist runs, a full-screen overlay (above the bottom bar) shows the status
 the reply in a card, and a large microphone button in the accent colour. Tap the
 microphone to talk again or to stop; swipe horizontally to close the overlay.
 
+Assist can also drive the panel itself: open an entity, show a page or switch
+presets by voice, on the panel that heard the request. See
+[Control the panel with Assist](assist-show-entity.md).
+
 No HA long-lived access token is needed by the panel. The microphone-mute switch
 prevents new captures and stops the running pipeline; it is a software control,
 not physical electrical isolation. Reply volume (default 60%) is on the
