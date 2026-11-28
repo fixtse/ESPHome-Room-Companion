@@ -5,6 +5,7 @@ substitutions:
   # before Bluetooth may start; see the esp32_ble comment below.
   ble_min_free: "56000"
   ble_min_block: "36000"
+  ble_enable_on_boot: "false"
 
 # Panel layer: display/input integration and connectivity for these boards.
 # Everything else comes from the shared packages.
@@ -278,7 +279,7 @@ number:
 # provisioning, so it starts when the panel has no saved network (after 10 s) or
 # the network has been unavailable for 30 s, when memory allows (onx_ble_guard.h).
 esp32_ble:
-  enable_on_boot: false
+  enable_on_boot: ${ble_enable_on_boot}
 
 interval:
   # Downloads the integration's lyrics backdrop while no artwork downloads.

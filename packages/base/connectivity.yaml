@@ -1,3 +1,6 @@
+substitutions:
+  ble_disable_on_wifi: "true"
+
 logger:
   level: ${logger_level}
   initial_level: NONE
@@ -61,7 +64,11 @@ wifi:
             - lambda: |-
                 // Cancel the provisioning session before dismantling BLE.
                 id(onx_improv)->stop();
-            - ble.disable:
+            - if:
+                condition:
+                  lambda: return ${ble_disable_on_wifi};
+                then:
+                  - ble.disable:
       - if:
           condition:
             lambda: |-
