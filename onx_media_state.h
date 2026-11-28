@@ -292,12 +292,7 @@ inline std::string artwork_url(const std::string &origin, const std::string &pic
 inline std::string media_art_url(const std::string &origin, const std::string &entity, const std::string &picture, int size) {
   if (artwork_url(origin, picture).empty()) return "";
   const std::string local = onx_companion::cover_url(entity, picture, size, size, "&mode=fit");
-  if (!local.empty()) return local;
-  // Never fall back to an unauthenticated proxy path (a vacuum map's camera):
-  // Home Assistant always answers 403. Nothing is drawn, so the slot shows
-  // the entity's other information instead.
-  if (!authorized_proxy(picture)) return "";
-  return artwork_url(origin, picture);
+  return local.empty() ? artwork_url(origin, picture) : local;
 }
 // Camera previews from Room Companion: sized to the camera frame (fit inside
 // camera_box x camera_box), from the latest frame Home Assistant keeps ready.
