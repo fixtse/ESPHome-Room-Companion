@@ -47,7 +47,7 @@ Made by [fixtSE](https://fixtse.com/).
 
 ![The same app in landscape: split page, synced lyrics, climate and an action grid](docs/images/landscape.png)
 
-### Control it with your voice
+### Control it with your voice and automations
 
 Ask for what you want to see and the panel that heard you shows it. Room
 Companion is more than an Assist satellite: your voice can drive the screen
@@ -66,6 +66,25 @@ itself.
 - **On-device wake word.** The wake-word firmware listens for *Okay Nabu*,
   *Hey Jarvis*, *Hey Mycroft* or *Kenobi* on the panel itself (microphone
   required).
+- **Automate it too.** The same **Show entity**, **Page** and **Preset**
+  selects work from any Home Assistant automation. Show the front-door camera
+  when someone rings the bell, the laundry page when the washer finishes, or
+  the night preset at bedtime, with one action each:
+
+  ```yaml
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.doorbell
+      to: "on"
+  actions:
+    - action: select.select_option
+      target:
+        entity_id: select.kitchen_panel_show_entity
+      data:
+        option: Front door
+  ```
+
+  The panel wakes from standby and opens the camera full screen.
 
 ![Voice requests opening the thermostat, the front-door camera, the weather page and the evening preset](docs/images/voice.png)
 
