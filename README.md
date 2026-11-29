@@ -49,6 +49,8 @@ Made by [fixtSE](https://fixtse.com/).
 
 ### Control it with your voice and automations
 
+![Voice requests opening the thermostat, the front-door camera, the weather page and the evening preset](docs/images/voice.png)
+
 Ask for what you want to see and the panel that heard you shows it. Room
 Companion is more than an Assist satellite: your voice can drive the screen
 itself.
@@ -85,8 +87,6 @@ itself.
   ```
 
   The panel wakes from standby and opens the camera full screen.
-
-![Voice requests opening the thermostat, the front-door camera, the weather page and the evening preset](docs/images/voice.png)
 
 [Set up voice control](docs/room-companion/assist-show-entity.md)
 
