@@ -144,9 +144,8 @@ without authentication. JPEG, PNG, and BMP are supported where the decoder can
 read them; progressive JPEG is unsupported. Downloads are limited to 512 KiB,
 source images to 1,048,576 pixels. The rectangular panels show the image as a
 small thumbnail beside the notification title in the dropdown, expanded view,
-and arrival popup, leaving the message area for text. Dropdown thumbnails use a 44-unit square; popup and expanded-title icons use
-a compact 28-unit square. Both are scaled for the panel and are retained in PSRAM while their notifications
-remain in the history. A bell appears until the image loads, or if it fails.
+and arrival popup, leaving the message area for text. The image stays while
+the notification remains in the history. A bell appears until the image loads, or if it fails.
 
 The centre retains up to twelve notifications. Opening it clears the arrival
 popup; closing it reveals the prepared normal card without the legacy layout

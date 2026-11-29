@@ -22,7 +22,7 @@ Positive values show each line earlier.
 
 - Lyrics are matched by title, artist, album and duration. LRCLIB doesn't have
   every song.
-- The panel keeps at most 400 lines (12 KB) per track, in PSRAM. Tap the lyrics
+- The panel shows up to 400 lines per track. Tap the lyrics
   to bring back the artwork and the quick actions button.
 - To send lyrics from another source, call the action yourself with `entity_id`,
   `title` (must equal the player's `media_title`) and `lrc` (LRC text with

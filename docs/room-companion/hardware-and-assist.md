@@ -98,16 +98,16 @@ prevents new captures and stops the running pipeline; it is a software control,
 not physical electrical isolation. Reply volume (default 60%) is on the
 settings page and part of presets.
 
-The OTA builds use `ONX2432G028.wake-word.yaml` and
-`ONX3248G035.wake-word.yaml`, which enable local “Okay Nabu” by default.
-To add wake word to a custom build, include `examples/room-companion/wake-word.yaml`
+The OTA builds use `firmware/ONX2432G028.wake-word.yaml` and
+`firmware/ONX3248G035.wake-word.yaml`, which enable local “Okay Nabu” by default.
+To add wake word to a custom build, include `firmware/examples/room-companion/wake-word.yaml`
 through `packages:` and enable its switch in Home Assistant. Detection pauses
 when the microphone is muted or the Assist connection is unavailable.
 Local wake-word detection keeps one CPU core busy and competes with dashboard
-JPEG decoding; prefer tap-to-talk in dashboard mode. It is not an
-echo-cancellation implementation, and successful compilation does not verify
-acoustic performance.
+JPEG decoding; prefer tap-to-talk in dashboard mode. There is no echo
+cancellation.
 
-No Bluetooth proxy, camera or SD support is enabled, leaving resources for
-LVGL, audio and the stream. Extensions must avoid occupied pins and both I2S
+The voice builds enable no Bluetooth proxy, camera or SD card, leaving
+resources for the display, audio and the stream (the lite Bluetooth builds
+trade voice for a Bluetooth proxy). Extensions must avoid occupied pins and both I2S
 peripherals.

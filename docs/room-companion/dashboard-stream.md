@@ -26,10 +26,10 @@ network, typically on port `8081`.
 ### Standalone Docker Compose
 
 On a Docker host the panel can reach, open a local copy of this repository and
-run the [included Compose example](../../deploy/remote-webview/compose.yaml):
+run the [included Compose example](../../dev/deploy/remote-webview/compose.yaml):
 
 ```sh
-cd deploy/remote-webview
+cd dev/deploy/remote-webview
 docker compose up -d
 ```
 
@@ -65,7 +65,7 @@ once through the server’s Chromium session.
 1. Temporarily enable Chrome DevTools. In the add-on’s **Configuration**, set
    `expose_debug_proxy: true`, save, and restart the add-on. For standalone
    Docker, run `docker compose --profile devtools up -d` from
-   `deploy/remote-webview`.
+   `dev/deploy/remote-webview`.
 2. In desktop Chrome, open `chrome://inspect/#devices`, select **Configure…**,
    and add `<server-host>:9222` (or the add-on’s configured `debug_proxy_port`).
 3. Select **inspect** on the dashboard tab, sign in, and enable **Keep me
@@ -91,8 +91,8 @@ The tab repeats these steps in short form.
 - **Zoom** enlarges text and controls (restart to apply).
 
 The stream connects the first time the dashboard is opened, not at boot, so a
-configured but unused dashboard costs no internal RAM (see
-[memory-budget.md](memory-budget.md)); the first open takes a moment longer.
+configured but unused dashboard costs no memory; the first open takes a moment
+longer.
 Once started it stays connected until the panel restarts.
 
 The server or zoom cannot change while the stream runs; the page shows a
@@ -189,13 +189,9 @@ Home Assistant's ffmpeg converts any audio codec for the panel.
   camera screen stops the sound, as does Assist.
 - Two-way talk is not supported (the microphone belongs to Assist).
 
-How it works: when a camera screen opens, the panel asks the server to open a
-small page the panel serves itself (`/panel/camera`), which places the
-go2rtc player (WebRTC, else MSE) exactly over the camera frame. The server's Chromium
-plays H.264 natively. The panel decodes the stream into a PSRAM buffer and the
-native screen shows it as the camera image, so the stream never draws over the
-native UI. Snapshots fill the frame until the video plays; Home Assistant's
-MJPEG stream is not opened for a live camera.
+How it works: when a camera screen opens, the server plays the camera and
+streams the picture to the panel, which shows it inside its own camera screen.
+Snapshots fill the frame until the video starts.
 
 - The server's browser must reach go2rtc (or Home Assistant) and the panel
   (port 80) on your network. Chromium only lets a page on the local network embed go2rtc, which

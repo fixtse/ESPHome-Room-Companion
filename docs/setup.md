@@ -88,15 +88,15 @@ Build a factory image with **ESPHome 2026.11.1**:
 
 ```bash
 docker run --rm -v "$PWD":/config -w /config \
-  ghcr.io/esphome/esphome:2026.11.1 compile ONX3248G035.wake-word.yaml
+  ghcr.io/esphome/esphome:2026.11.1 compile firmware/ONX3248G035.wake-word.yaml
 ```
 
-Use `ONX3248G035.yaml` (no wake word) or `ONX2432G028.yaml` for the other
+Use `firmware/ONX3248G035.yaml` (no wake word) or `firmware/ONX2432G028.yaml` for the other
 variants. Install the generated factory image at offset 0, for example with
 [ESPHome Web](https://web.esphome.io/) in Chrome or Edge:
 
 ```text
-.esphome/build/onx3248g035/.pioenvs/onx3248g035/firmware.factory.bin
+firmware/.esphome/build/onx3248g035/.pioenvs/onx3248g035/firmware.factory.bin
 ```
 
 If download mode does not start automatically, hold **BOOT**, tap **RESET** if

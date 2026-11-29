@@ -2,12 +2,11 @@
 # This is an example and may include too much for your use-case.
 # You can modify this file to suit your needs.
 /.esphome/
-/secrets.yaml
+/firmware/secrets.yaml
 __pycache__/
 
-/firmware/
 
-/tests/artifacts/
+/dev/tests/artifacts/
 **/.esphome/
 .env
 .env.*
@@ -15,3 +14,7 @@ __pycache__/
 *.log
 room-companion-build/
 .validation-wake-word.yaml
+
+# Local agent instructions (not published)
+/AGENTS.md
+/CLAUDE.md

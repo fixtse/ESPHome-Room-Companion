@@ -335,8 +335,15 @@ the model number on your panel.
 
 | OpenNextion model | Touchscreen | ESPHome firmware |
 | --- | --- | --- |
-| **ONX2432G028** | 2.8 inches · 240 × 320 | [ONX2432G028.yaml](ONX2432G028.yaml) · [Wake-word variant](ONX2432G028.wake-word.yaml) · [Lite (no mic/speaker)](ONX2432G028.lite.yaml) |
-| **ONX3248G035** | 3.5 inches · 320 × 480 | [ONX3248G035.yaml](ONX3248G035.yaml) · [Wake-word variant](ONX3248G035.wake-word.yaml) · [Lite (no mic/speaker)](ONX3248G035.lite.yaml) |
+| **ONX2432G028** | 2.8 inches · 240 × 320 | [ONX2432G028.yaml](firmware/ONX2432G028.yaml) · [Wake-word variant](firmware/ONX2432G028.wake-word.yaml) · [Lite (no mic/speaker)](firmware/ONX2432G028.lite.yaml) · [Lite + Bluetooth proxy](firmware/ONX2432G028.lite-bluetooth.yaml) |
+| **ONX3248G035** | 3.5 inches · 320 × 480 | [ONX3248G035.yaml](firmware/ONX3248G035.yaml) · [Wake-word variant](firmware/ONX3248G035.wake-word.yaml) · [Lite (no mic/speaker)](firmware/ONX3248G035.lite.yaml) · [Lite + Bluetooth proxy](firmware/ONX3248G035.lite-bluetooth.yaml) |
+
+- **Standard** and **Wake-word** builds include Assist with a microphone and
+  speaker; the wake-word build also listens for a wake word on the panel.
+- **Lite** builds leave out the microphone and speaker for panels without them.
+- **Lite + Bluetooth proxy** builds turn the panel into an ESPHome Bluetooth
+  proxy, with [Bermuda](https://github.com/agittins/bermuda) room-presence
+  support, instead of voice.
 
 ## 3D-printable desktop enclosures
 
@@ -379,18 +386,18 @@ in Home Assistant for available updates. [Setup and update guide](docs/setup.md#
 | Connect the microphone and speaker or set up wake word | [Hardware and Assist](docs/room-companion/hardware-and-assist.md#commissioning) |
 | Show a Home Assistant dashboard | [Dashboard streaming](docs/room-companion/dashboard-stream.md) |
 | Watch and listen to cameras live (WebRTC Camera, Frigate, go2rtc) | [Live cameras](docs/room-companion/dashboard-stream.md#live-cameras) |
-| Extend the firmware or see what has been verified on hardware | [Architecture](docs/room-companion/architecture.md) · [Extensions](docs/room-companion/extensions.md) · [Validation record](docs/room-companion/validation.md) |
+| Add my own YAML to the firmware | [Extensions](docs/room-companion/extensions.md) |
 
 ## Development
 
-See [AGENTS.md](AGENTS.md) for the devserv workflow. In the pinned ESPHome
-development container, run `bash scripts/validate-room-companion.sh` to
+Developer notes (architecture, memory budget, performance and validation
+records) are in [dev/notes/](dev/notes/). In the pinned ESPHome development
+container, run `bash dev/scripts/validate-room-companion.sh` to
 validate both models, their wake-word variants, and the extension example. Add
 `--compile` to build the same matrix.
 
 The README images in `docs/images/` come from the emulator and a headless
-capture of the configuration page: run `emulator/promo.sh docs/images` on
-devserv (scenario `emulator/scenarios/showcase.json`).
+capture of the configuration page: run `dev/emulator/promo.sh docs/images` (scenario `dev/emulator/scenarios/showcase.json`).
 
 ## License
 

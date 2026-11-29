@@ -292,29 +292,19 @@ When a backup contains presets, the panel offers to restore them right away.
 Presets with the same name are replaced; other presets on the panel are kept.
 Restoring presets does not change the current controls.
 
-**Download diagnostics** provides firmware, uptime and connection information
+**Download diagnostics** saves firmware, uptime and connection information
 for troubleshooting, without entity names, addresses or credentials. After a
-crash, its `last_event_before_boot` entry is named `panic` and lists the crash
-address and backtrace. When available, `panic_message` includes the abort detail,
-such as the task name in a FreeRTOS stack overflow. The panel also logs the
-retained panic at startup. Wireless updates are available through the
-**Firmware Update** entity in Home Assistant.
-
-After a panic, `last_event_before_boot.http_request` identifies the last
-Room Companion web request the handler saw, whether it returned, and the
-HTTP task's minimum free stack measured at entry and exit. These measurements
-are task-lifetime low-water marks. The route comes from a fixed list, so the
-record excludes query parameters and request bodies.
+crash it also records what the panel was doing; attach the file when reporting
+a problem. Wireless updates are available through the **Firmware Update**
+entity in Home Assistant.
 
 ## Display orientation
 
 The panels have no accelerometer, so choose **Device settings → Display
 orientation** — *Portrait*, *Landscape*, *Portrait · upside down* or
-*Landscape · flipped* — and save. The panel restarts to apply it: the display
-controller's MADCTL address order and the touch mapping are set before the
-display, touchscreen and LVGL start, so landscape runs as a native 480×320
-(3.5") or 320×240 (2.8") screen without software framebuffer rotation. The
-setting persists and is included in configuration backups, and the webpage
+*Landscape · flipped* — and save. The panel restarts to apply it. The display
+itself is turned, so landscape is a full 480×320 (3.5") or 320×240 (2.8")
+screen with no slowdown. The setting persists and is included in configuration backups, and the webpage
 preview follows it. See [panel-ui.md](room-companion/panel-ui.md#orientation).
 
 ## Clock seconds and connected sleep
@@ -328,13 +318,12 @@ Home Assistant time. The shared **Accent color** also applies to clock seconds,
 notification expiry, numeric values and media playback.
 
 The Home Assistant **Low Power Sleep** switch keeps the device reachable while
-sleeping the display panel, switching off the backlight, pausing LVGL rendering
-and enabling Wi-Fi modem power saving. Turn the switch off or tap the screen to
+sleeping the display, switching off the backlight, pausing drawing and
+enabling Wi-Fi power saving. Turn the switch off or tap the screen to
 wake. The wake tap is consumed and does not trigger an entity action. Turning
 the display light on also leaves this mode. Rebooting starts awake.
 
-This is connected low-power sleep, not ESP32 deep sleep: Home Assistant can wake
-it because Wi-Fi remains active. Actual power savings depend on the hardware and
-network and have not been measured. Your existing sleep schedule still controls
+This is connected low-power sleep, not deep sleep: Home Assistant can wake it
+because Wi-Fi stays on. Power savings depend on your hardware and network. Your existing sleep schedule still controls
 screen-only sleep; automate the Low Power Sleep switch in Home Assistant for a
 night-time power-saving routine.

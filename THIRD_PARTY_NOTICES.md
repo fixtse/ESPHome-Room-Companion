@@ -24,10 +24,10 @@ OpenNextion.
 
 [ESPHome](https://github.com/esphome/esphome/blob/2026.10.2/LICENSE) licenses its
 C++/runtime code under GPLv3 and its Python code and other parts under MIT.
-This includes ESPHome-derived display driver code in `my_components/ili9xxx/`
-and adapted code/API material in `my_components/online_image/`. The ESPHome
+This includes ESPHome-derived display driver code in `firmware/my_components/ili9xxx/`
+and adapted code/API material in `firmware/my_components/online_image/`. The ESPHome
 license text is retained in
-[my_components/online_image/LICENSE](my_components/online_image/LICENSE).
+[firmware/my_components/online_image/LICENSE](firmware/my_components/online_image/LICENSE).
 The build-time API batching patch also contains ESPHome source snippets.
 GPLv3 portions retain GPLv3; combination with AGPLv3 code is permitted by section
 13 of those licenses. Do not interpret the project license as relicensing
@@ -35,35 +35,35 @@ ESPHome's original code.
 
 ## Remote WebView Client
 
-`my_components/remote_webview/` is vendored from
+`firmware/my_components/remote_webview/` is vendored from
 [strange-v/RemoteWebViewClient](https://github.com/strange-v/RemoteWebViewClient)
 commit `1dae5a280b6649514bed2b537b8c264e1d7a67aa`, copyright (c) 2025 strange_v,
-MIT License ([LICENSE](my_components/remote_webview/LICENSE)). Room Companion's
+MIT License ([LICENSE](firmware/my_components/remote_webview/LICENSE)). Room Companion's
 display-handoff changes are listed in
-[NOTICE.md](my_components/remote_webview/NOTICE.md). At build time ESP-IDF also
+[NOTICE.md](firmware/my_components/remote_webview/NOTICE.md). At build time ESP-IDF also
 fetches `espressif/esp_websocket_client` (Apache-2.0), and ESPHome supplies
 bitbank2 JPEGDEC (Apache-2.0); they are not included in this repository.
 The optional server image `strangev/remote-webview-server` referenced in
-`deploy/remote-webview/` is a separate program under its own license.
+`dev/deploy/remote-webview/` is a separate program under its own license.
 
 ## Icons, SVG rendering and fonts
 
-- Colour wheel: `assets/panel/color-wheel-openhapanel.png` is converted from
+- Colour wheel: `firmware/assets/panel/color-wheel-openhapanel.png` is converted from
   `main/assets/images/rgb_color_230.c` in
   [OpenNextion/OpenHAPanel](https://github.com/OpenNextion/OpenHAPanel),
   Apache License 2.0. The light colour presets follow that project's defaults.
 
-- Pictogrammers icons: retain [assets/entity_icons/LICENSE](assets/entity_icons/LICENSE)
-  and [NOTICE.md](assets/entity_icons/NOTICE.md); icon terms are Apache 2.0 as
+- Pictogrammers icons: retain [firmware/assets/entity_icons/LICENSE](firmware/assets/entity_icons/LICENSE)
+  and [NOTICE.md](firmware/assets/entity_icons/NOTICE.md); icon terms are Apache 2.0 as
   described there. That notice applies to that collection, not every asset.
 - NanoSVG: retain the copyright and license text in `nanosvg.h` and
-  `nanosvgrast.h` and [NANOSVG_NOTICE.md](my_components/onx_icons/NANOSVG_NOTICE.md).
+  `nanosvgrast.h` and [NANOSVG_NOTICE.md](firmware/my_components/onx_icons/NANOSVG_NOTICE.md).
 - Noto Emoji: SIL Open Font License 1.1; retain
-  [fonts/OFL-NotoEmoji.txt](fonts/OFL-NotoEmoji.txt).
+  [firmware/fonts/OFL-NotoEmoji.txt](firmware/fonts/OFL-NotoEmoji.txt).
 - MiSans: Xiaomi's font license applies, not AGPLv3 or the OpenNextion MIT grant.
   See [Xiaomi's terms](https://hyperos.mi.com/font/en/download/).
   The inherited font files still require separate redistribution review.
-- `assets/sounds/timer_finished.flac` (finished-timer sound): an unmodified
+- `firmware/assets/sounds/timer_finished.flac` (finished-timer sound): an unmodified
   copy of `sounds/timer_finished.flac` from
   [Home Assistant Voice PE](https://github.com/esphome/home-assistant-voice-pe)
   at revision `d4e6fa43d6a1a7d342b7d4d403567e06516719de`, under that
@@ -78,12 +78,12 @@ When distributing compiled firmware, provide its corresponding source and
 required build/install information under the applicable GPL/AGPL terms. Modified
 versions supporting remote network interaction must meet AGPL section 13.
 
-The emoji sequence table in `onx_emoji_table.h` is derived from Noto Color Emoji (Google), licensed under SIL Open Font License 1.1; see `fonts/OFL-NotoEmoji.txt`. Color emoji images are downloaded at runtime from Google's Noto Emoji service (fonts.gstatic.com; Noto Emoji images are licensed under Apache License 2.0, flags are public domain).
+The emoji sequence table in `onx_emoji_table.h` is derived from Noto Color Emoji (Google), licensed under SIL Open Font License 1.1; see `firmware/fonts/OFL-NotoEmoji.txt`. Color emoji images are downloaded at runtime from Google's Noto Emoji service (fonts.gstatic.com; Noto Emoji images are licensed under Apache License 2.0, flags are public domain).
 
 ## Wake-word models and SoundSense compatibility
 
 The optional wake-word configuration uses unmodified model files kept in
-`assets/wake_word/` (manifest `.json` and `.tflite`), so builds do not download
+`firmware/assets/wake_word/` (manifest `.json` and `.tflite`), so builds do not download
 them:
 
 - `okay_nabu`, `hey_jarvis`, `hey_mycroft` (Kevin Ahrendt):
@@ -113,8 +113,8 @@ panel package are independently implemented under this project's license for
 
 ## README and emulator promotional images
 
-`emulator/promo-assets/front-door.jpg` (shown in `docs/images/camera-vacuum.png`
+`dev/emulator/promo-assets/front-door.jpg` (shown in `docs/images/camera-vacuum.png`
 and `docs/images/pages.png`) is derived from "A man in red polo shirt holding a
 box" by RDNE Stock project on Pexels (https://www.pexels.com/photo/7363160/),
-used under the Pexels License. The vacuum map in `emulator/promo-assets/` was
+used under the Pexels License. The vacuum map in `dev/emulator/promo-assets/` was
 drawn for this project.

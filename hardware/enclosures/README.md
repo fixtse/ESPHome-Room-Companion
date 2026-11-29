@@ -120,7 +120,7 @@ opening. The glass extends about 1.9 mm past the socket on the 2.8″ and
 - **3.5″** — neck up to 12.5 × 5.5 mm between 1.5 and 5.5 mm from the socket
   face. The wider 18 × 10 mm plug body can start 5.5 mm from the socket face.
 
-## CAD sources and validation
+## CAD sources
 
 [enclosure.py](enclosure.py) is the parametric source. It uses the glass
 outline, front datum, and USB-C receptacle position from the manufacturer
