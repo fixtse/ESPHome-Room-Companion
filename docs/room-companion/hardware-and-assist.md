@@ -98,6 +98,28 @@ prevents new captures and stops the running pipeline; it is a software control,
 not physical electrical isolation. Reply volume (default 60%) is on the
 settings page and part of presets.
 
+### Display for a Voice PE or ReSpeaker Lite
+
+Any Room Companion build, including the lite builds without a microphone, can
+show the conversations of a Home Assistant Voice PE or ReSpeaker Lite
+satellite. The satellite keeps listening and speaking; the panel shows the
+same overlay with what was heard and the reply.
+
+1. Install the [esp-ota](https://github.com/fixtse/esp-ota) firmware on the
+   satellite (`voice-pe-sound-sense` or `respeaker-satellite`, version
+   2026.11.1.1 or later). It adds the sensor **Assist display** and the
+   buttons **Assist start** and **Assist stop**.
+2. On the panel's configuration page, open **Device settings → Assist**,
+   choose the satellite's *Assist display* sensor under **Voice satellite
+   display** and save.
+
+While the satellite's conversation is shown, the panel's microphone starts or
+stops the satellite and **Stop** stops it. On panels without a microphone the
+**[Local] Assist** control does the same. The panel's own Assist, when it is
+running, keeps the screen. Replies longer than about 200 characters are
+shortened, because Home Assistant limits a sensor's state to 255 characters.
+Choose **None** to turn this off.
+
 The OTA builds use `firmware/ONX2432G028.wake-word.yaml` and
 `firmware/ONX3248G035.wake-word.yaml`, which enable local “Okay Nabu” by default.
 To add wake word to a custom build, include `firmware/examples/room-companion/wake-word.yaml`

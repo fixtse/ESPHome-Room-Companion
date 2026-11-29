@@ -1,0 +1,690 @@
+# Assist overlay, in every variant. Laid out like Home Assistant's voice
+# dialog: the microphone (tap to talk again or stop), the status, what was
+# heard and the reply as bubbles, and mute / Stop buttons. A swipe from the
+# left edge also closes it (panel_back). It takes the screen from the
+# dashboard stream.
+#
+# It shows the panel's own Assist (features/assist.yaml, variants with the
+# Dual MIC board and speaker) and, when one is chosen on the configuration
+# page (Device settings → Assist), the conversations of an external voice
+# satellite: a Home Assistant Voice PE or ReSpeaker Lite running the esp-ota
+# firmware listens and speaks while this panel shows the dialog
+# (onx_assist_external.h). The microphone and Stop buttons then press the
+# satellite's Assist start / stop buttons through Home Assistant.
+globals:
+  - id: assist_mic_percent
+    type: int
+    initial_value: '100'
+  - id: assist_compact
+    type: bool
+    initial_value: 'false'
+
+esphome:
+  on_boot:
+    - priority: -100
+      then:
+        - lambda: |-
+            namespace ext = onx_assist_external;
+            onx_assist::overlay_visible = []() { return !lv_obj_has_flag(id(assist_overlay), LV_OBJ_FLAG_HIDDEN); };
+            onx_assist::running = []() { return onx_assist::local_running() || ext::active; };
+            // The microphone (and a "[Local] Assist" control): the satellite
+            // while its conversation is shown or when the panel has no
+            // microphone, otherwise the panel's own Assist.
+            onx_assist::toggle = []() {
+              if (ext::configured() && (ext::session || !onx_assist::local_available)) {
+                id(assist_external_press).execute(
+                    ext::device_entity(ext::entity(), "button", ext::active ? "_assist_stop" : "_assist_start"));
+                if (!ext::session) id(assist_show).execute(std::string("Starting..."));
+                ext::session = true;
+                return;
+              }
+              if (onx_assist::local_available) { onx_assist::local_toggle(); return; }
+              id(assist_show).execute(std::string("Choose a voice satellite in Device settings"));
+              id(assist_finished).execute();
+            };
+            onx_assist::stop = []() {
+              if (ext::session) {
+                if (ext::active) id(assist_external_press).execute(ext::device_entity(ext::entity(), "button", "_assist_stop"));
+                ext::active = false;
+                id(assist_unmute_media).execute();
+                id(assist_close).execute();
+                return;
+              }
+              if (onx_assist::local_available) onx_assist::local_stop();
+              else id(assist_close).execute();
+            };
+            onx_assist::dismiss = []() {
+              if (lv_obj_has_flag(id(assist_overlay), LV_OBJ_FLAG_HIDDEN)) return;
+              id(assist_finished).stop();
+              id(assist_pulse).execute(false);
+              lv_obj_add_flag(id(assist_overlay), LV_OBJ_FLAG_HIDDEN);
+              ext::session = false;
+              id(room_panel)->set_overlay(esphome::room_companion::OVERLAY_ASSIST, false);
+            };
+            onx_assist::resize = [](int w, int h) { lv_obj_set_size(id(assist_overlay), w, h); };
+            ext::on_event = [](ext::Event event, const std::string &text) {
+              // The panel's own conversation keeps the screen.
+              if (onx_assist::local_running()) return;
+              id(assist_external_event).execute(static_cast<int>(event), text);
+            };
+
+# A satellite that stops sending events (powered off, Wi-Fi lost) ends its
+# session after a minute, so the overlay can close.
+interval:
+  - interval: 5s
+    then:
+      - lambda: |-
+          namespace ext = onx_assist_external;
+          if (!ext::active || millis() - ext::last_event_ms < 60000) return;
+          ext::active = false;
+          id(assist_pulse).execute(false);
+          id(assist_unmute_media_deferred).execute();
+          id(assist_finished).execute();
+
+script:
+  # Hides the overlay at once (Stop, back swipe).
+  - id: assist_close
+    then:
+      - lambda: |-
+          id(assist_finished).stop();
+          onx_assist_external::session = false;
+          lv_obj_add_flag(id(assist_overlay), LV_OBJ_FLAG_HIDDEN);
+          id(room_panel)->set_overlay(esphome::room_companion::OVERLAY_ASSIST, false);
+
+  # Mute applies to the panel's own microphone: hidden for a satellite's
+  # conversation and on panels without one, highlighted while muted.
+  - id: assist_sync_controls
+    then:
+      - lambda: |-
+          auto *mute = id(assist_mute_button);
+          if (!onx_assist::local_available || onx_assist_external::session) {
+            lv_obj_add_flag(mute, LV_OBJ_FLAG_HIDDEN);
+            return;
+          }
+          lv_obj_remove_flag(mute, LV_OBJ_FLAG_HIDDEN);
+          lv_obj_set_style_bg_color(mute, lv_color_hex(onx_assist::local_muted() ? onx_display_settings::accent_strong()
+                                                                                 : onx_display_settings::surface()), 0);
+
+  # Presses one of the external satellite's buttons through Home Assistant.
+  - id: assist_external_press
+    mode: queued
+    max_runs: 4
+    parameters:
+      entity: string
+    then:
+      - if:
+          condition:
+            lambda: 'return !entity.empty() && id(normal_ha_api_connected);'
+          then:
+            - homeassistant.action:
+                action: button.press
+                data:
+                  entity_id: !lambda 'return entity;'
+
+  # One event from the external satellite (onx_assist_external::Event).
+  - id: assist_external_event
+    mode: queued
+    max_runs: 8
+    parameters:
+      event: int
+      text: string
+    then:
+      - lambda: |-
+          namespace ext = onx_assist_external;
+          using E = ext::Event;
+          const auto e = static_cast<E>(event);
+          const bool hidden = lv_obj_has_flag(id(assist_overlay), LV_OBJ_FLAG_HIDDEN);
+          if (e == E::LISTEN || e == E::STT || e == E::TTS) {
+            if (!ext::active) id(assist_mute_media).execute();
+            ext::active = true;
+            ext::session = true;
+            id(assist_finished).stop();
+            id(assist_unmute_media_deferred).stop();
+          }
+          switch (e) {
+            case E::LISTEN:
+              id(assist_show).execute(std::string("Listening..."));
+              id(assist_pulse).execute(true);
+              break;
+            case E::STT:
+              if (hidden) id(assist_show).execute(std::string("Thinking..."));
+              id(assist_pulse).execute(false);
+              id(assist_add_bubble).execute(onx_notification::plain_text(text, 384), true);
+              lv_label_set_text(id(assist_status), "Thinking...");
+              break;
+            case E::TTS:
+              if (hidden) id(assist_show).execute(std::string("Speaking..."));
+              id(assist_add_bubble).execute(onx_notification::plain_text(text, 512), false);
+              lv_label_set_text(id(assist_status), "Speaking...");
+              break;
+            case E::ERROR:
+              lv_label_set_text(id(assist_status),
+                                onx_notification::clipped(text.empty() ? std::string("Error") : text, 128).c_str());
+              [[fallthrough]];
+            case E::IDLE:
+              ext::active = false;
+              id(assist_pulse).execute(false);
+              id(assist_unmute_media_deferred).execute();
+              id(assist_finished).execute();
+              break;
+            default:
+              break;
+          }
+
+  - id: assist_set_media_mute
+    mode: queued
+    max_runs: 16
+    parameters:
+      entity: string
+      muted: bool
+    then:
+      - homeassistant.action:
+          action: media_player.volume_mute
+          data:
+            entity_id: !lambda 'return entity;'
+            is_volume_muted: !lambda 'return muted ? std::string("true") : std::string("false");'
+
+  - id: assist_media_command
+    mode: queued
+    max_runs: 16
+    parameters:
+      entity: string
+      command: string
+    then:
+      - homeassistant.action:
+          action: !lambda 'return "media_player." + command;'
+          data:
+            entity_id: !lambda 'return entity;'
+
+  - id: assist_set_media_volume
+    mode: queued
+    max_runs: 16
+    parameters:
+      entity: string
+      level: string
+    then:
+      - homeassistant.action:
+          action: media_player.volume_set
+          data:
+            entity_id: !lambda 'return entity;'
+            volume_level: !lambda 'return level;'
+
+  # Quiets registered playing media players while Assist is active (web
+  # setting): pauses those that support it (feature 1), otherwise mutes them.
+  - id: assist_mute_media
+    then:
+      - lambda: |-
+          if (!onx_display_settings::assist_mute_media.enabled || !id(normal_ha_api_connected)) return;
+          auto &quieted = onx_media::assist_muted;
+          for (int i = 0; i < id(normal_device_count) && i < (int)custom_logic::CONFIGURABLE_DEVICE_SLOT_COUNT; ++i) {
+            const auto entity = id(ui_presenter)->get_normal_device_entity_id(i);
+            if (entity.rfind("media_player.", 0) != 0) continue;
+            const auto *d = custom_logic_entity_sub::entity_detail(entity);
+            if (!d || !d->received || !d->available || d->state != "playing") continue;
+            if (std::any_of(quieted.begin(), quieted.end(), [&](const auto &q) { return q.entity == entity; })) continue;
+            const bool can_pause = d->features != 0 && (d->features & 1U);
+            if (can_pause) {
+              quieted.push_back({entity, true, ""});
+              id(assist_media_command).execute(entity, std::string("media_pause"));
+              continue;
+            }
+            if (d->muted == "True" || d->muted == "true") continue;
+            if (d->features != 0 && !(d->features & 8U)) continue;
+            quieted.push_back({entity, false, d->volume});
+            id(assist_set_media_mute).execute(entity, true);
+          }
+
+  # Resumes paused players; unmutes muted ones and puts their volume back.
+  - id: assist_unmute_media
+    then:
+      - lambda: |-
+          if (onx_media::assist_muted.empty()) return;
+          auto players = std::move(onx_media::assist_muted);
+          onx_media::assist_muted.clear();
+          if (!id(normal_ha_api_connected)) return;
+          for (const auto &q : players) {
+            if (q.paused) { id(assist_media_command).execute(q.entity, std::string("media_play")); continue; }
+            id(assist_set_media_mute).execute(q.entity, false);
+            char *end = nullptr;
+            const float level = q.volume.empty() ? NAN : std::strtof(q.volume.c_str(), &end);
+            if (std::isfinite(level) && end != q.volume.c_str() && level >= 0.0f && level <= 1.0f)
+              id(assist_set_media_volume).execute(q.entity, q.volume);
+          }
+
+  - id: assist_unmute_media_deferred
+    mode: restart
+    then:
+      - delay: 400ms
+      - if:
+          condition:
+            lambda: 'return !onx_assist::local_busy() && !onx_assist_external::active;'
+          then:
+            - script.execute: assist_unmute_media
+
+  # Shows the overlay, waking the panel and taking the screen from the stream.
+  - id: assist_show
+    parameters:
+      status: string
+    then:
+      - lambda: |-
+          if (onx_power::sleeping && id(low_power_sleep).state) id(low_power_sleep).turn_off();
+          id(ui_presenter)->notify_user_activity();
+          id(room_panel)->set_overlay(esphome::room_companion::OVERLAY_ASSIST, true);
+          // Above the bottom dock and other top-layer widgets, in the accent colour.
+          lv_obj_move_foreground(id(assist_overlay));
+          auto *overlay = id(assist_overlay);
+          auto *conversation = id(assist_conversation);
+          // A fresh session starts with an empty conversation; a continued
+          // one (follow-up question, tap to talk again) keeps its history.
+          const bool fresh = lv_obj_has_flag(overlay, LV_OBJ_FLAG_HIDDEN);
+          if (fresh) lv_obj_clean(conversation);
+          // Landscape: microphone, status, hint and buttons in a column on the
+          // left, the conversation filling the right. Portrait: stacked, with
+          // the conversation between the status and the hint.
+          const bool landscape = onx_panel_ui::width > onx_panel_ui::height;
+          auto *side = id(assist_side);
+          if (landscape && lv_obj_get_parent(id(assist_hint)) != side) {
+            lv_obj_set_flex_flow(overlay, LV_FLEX_FLOW_ROW);
+            lv_obj_set_style_pad_column(overlay, onx_geom::S(12), 0);
+            lv_obj_set_size(side, onx_panel_ui::width * 40 / 100, LV_PCT(100));
+            lv_obj_set_style_pad_row(side, onx_geom::S(8), 0);
+            lv_obj_set_parent(id(assist_hint), side);
+            lv_obj_set_parent(id(assist_controls), side);
+            lv_obj_set_style_flex_grow(id(assist_side_spacer), 1, 0);
+            lv_obj_remove_flag(id(assist_side_spacer), LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_size(conversation, 0, LV_PCT(100));
+            lv_obj_set_style_flex_grow(conversation, 1, 0);
+          }
+          const auto accent = lv_color_hex(onx_display_settings::accent());
+          for (auto *obj : {id(assist_mic), id(assist_mic_ring), id(assist_mic_ring_inner)})
+            lv_obj_set_style_bg_color(obj, accent, 0);
+          lv_obj_set_style_text_color(id(assist_status), accent, 0);
+          // Bubbles and buttons follow the panel's palette.
+          const auto surface = lv_color_hex(onx_display_settings::surface());
+          for (auto *obj : {id(assist_mute_button), id(assist_stop_button)})
+            lv_obj_set_style_bg_color(obj, surface, 0);
+          lv_obj_set_style_bg_color(id(assist_overlay), lv_color_hex(onx_display_settings::background()), 0);
+          lv_label_set_text(id(assist_hint), onx_assist_external::session || (onx_panel_ui::wake_word_on && onx_panel_ui::wake_word_on())
+              ? "Say your wake word or tap the microphone" : "Tap the microphone to talk");
+          // A fresh session starts with the full-size microphone and hint.
+          if (fresh) {
+            id(assist_compact) = false;
+            id(assist_mic_scale).execute(false);
+          }
+          // Existing bubbles follow a palette change.
+          const auto user_bg = lv_color_hex(onx_display_settings::control_surface());
+          for (uint32_t i = 0; i < lv_obj_get_child_count(conversation); i++) {
+            auto *row = lv_obj_get_child(conversation, i);
+            auto *bubble = lv_obj_get_child(row, 0);
+            if (bubble) lv_obj_set_style_bg_color(bubble, lv_obj_get_style_flex_main_place(row, LV_PART_MAIN) == LV_FLEX_ALIGN_END
+                                                            ? user_bg : surface, 0);
+          }
+      - script.execute: assist_sync_controls
+      - lvgl.label.update:
+          id: assist_status
+          text: !lambda 'return status;'
+      - lvgl.widget.show: assist_overlay
+
+  # While listening the inner ring breathes out towards the outer one and the
+  # outer ring brightens. Sizes inside the fixed outer ring, so nothing reflows
+  # and no transform buffer is needed.
+  - id: assist_pulse
+    parameters:
+      active: bool
+    then:
+      - lambda: |-
+          auto *inner = id(assist_mic_ring_inner), *outer = id(assist_mic_ring);
+          // Only the inner ring's size and the outer ring's opacity animate
+          // here; the current microphone scale (assist_mic_scale) is kept.
+          lv_anim_delete(inner, nullptr);
+          lv_anim_delete(outer, nullptr);
+          const int percent = id(assist_mic_percent);
+          const int outer_size = onx_geom::S(120) * percent / 100;
+          lv_obj_set_size(outer, outer_size, outer_size);
+          lv_obj_set_style_radius(outer, outer_size / 2, 0);
+          const int base = onx_geom::S(94) * percent / 100, full = onx_geom::S(118) * percent / 100;
+          lv_obj_set_size(inner, base, base);
+          lv_obj_set_style_radius(inner, base / 2, 0);
+          lv_obj_set_style_bg_opa(outer, LV_OPA_20, 0);
+          if (!active) return;
+          lv_anim_t a;
+          lv_anim_init(&a);
+          lv_anim_set_var(&a, inner);
+          lv_anim_set_values(&a, base, full);
+          lv_anim_set_duration(&a, 750);
+          lv_anim_set_reverse_duration(&a, 750);
+          lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+          lv_anim_set_path_cb(&a, lv_anim_path_ease_in_out);
+          lv_anim_set_exec_cb(&a, [](void *o, int32_t v) {
+            auto *obj = static_cast<lv_obj_t *>(o);
+            lv_obj_set_size(obj, v, v);
+            lv_obj_set_style_radius(obj, v / 2, 0);
+          });
+          lv_anim_start(&a);
+          lv_anim_t b;
+          lv_anim_init(&b);
+          lv_anim_set_var(&b, outer);
+          lv_anim_set_values(&b, LV_OPA_20, LV_OPA_40);
+          lv_anim_set_duration(&b, 750);
+          lv_anim_set_reverse_duration(&b, 750);
+          lv_anim_set_repeat_count(&b, LV_ANIM_REPEAT_INFINITE);
+          lv_anim_set_path_cb(&b, lv_anim_path_ease_in_out);
+          lv_anim_set_exec_cb(&b, [](void *o, int32_t v) { lv_obj_set_style_bg_opa(static_cast<lv_obj_t *>(o), v, 0); });
+          lv_anim_start(&b);
+
+  # Appends a bubble to the conversation (what was heard on the right, the
+  # reply on the left), drops the oldest beyond a short history and scrolls
+  # so the newest is in view: a long bubble shows from its first line.
+  - id: assist_add_bubble
+    parameters:
+      text: string
+      user: bool
+    then:
+      - lambda: |-
+          if (text.empty()) return;
+          auto *conversation = id(assist_conversation);
+          // Bubbles are created here, so the column layout is set here too.
+          lv_obj_set_flex_flow(conversation, LV_FLEX_FLOW_COLUMN);
+          lv_obj_set_style_pad_row(conversation, onx_geom::S(8), 0);
+          while (lv_obj_get_child_count(conversation) >= 8) lv_obj_delete(lv_obj_get_child(conversation, 0));
+          auto *row = lv_obj_create(conversation);
+          lv_obj_remove_style_all(row);
+          lv_obj_set_size(row, LV_PCT(100), LV_SIZE_CONTENT);
+          lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+          lv_obj_set_flex_align(row, user ? LV_FLEX_ALIGN_END : LV_FLEX_ALIGN_START,
+                                LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+          lv_obj_remove_flag(row, LV_OBJ_FLAG_CLICKABLE);
+          lv_obj_add_flag(row, LV_OBJ_FLAG_SCROLL_CHAIN_VER);
+          auto *bubble = lv_obj_create(row);
+          lv_obj_remove_style_all(bubble);
+          lv_obj_set_size(bubble, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+          lv_obj_set_style_radius(bubble, onx_geom::S(14), 0);
+          lv_obj_set_style_bg_opa(bubble, LV_OPA_COVER, 0);
+          lv_obj_set_style_bg_color(bubble, lv_color_hex(user ? onx_display_settings::control_surface()
+                                                              : onx_display_settings::surface()), 0);
+          lv_obj_set_style_pad_hor(bubble, onx_geom::S(12), 0);
+          lv_obj_set_style_pad_ver(bubble, onx_geom::S(8), 0);
+          lv_obj_remove_flag(bubble, LV_OBJ_FLAG_CLICKABLE);
+          lv_obj_add_flag(bubble, LV_OBJ_FLAG_SCROLL_CHAIN_VER);
+          auto *label = lv_label_create(bubble);
+          lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
+          lv_obj_set_width(label, LV_SIZE_CONTENT);
+          lv_obj_update_layout(conversation);
+          lv_obj_set_style_max_width(label, lv_obj_get_content_width(conversation) * 80 / 100, 0);
+          lv_obj_set_style_text_font(label, id(fonts_MiSans_Medium_14)->get_lv_font(), 0);
+          lv_obj_set_style_text_color(label, lv_color_hex(user ? 0xFFFFFF : 0xD2D2D2), 0);
+          lv_label_set_text(label, text.c_str());
+          lv_obj_update_layout(conversation);
+          // Once the conversation overflows, make room for it: hide the hint
+          // and shrink the microphone (animated) for the rest of the session.
+          if (!id(assist_compact) && lv_obj_get_scroll_top(conversation) + lv_obj_get_scroll_bottom(conversation) > 0) {
+            id(assist_compact) = true;
+            id(assist_mic_scale).execute(true);
+            lv_obj_update_layout(conversation);
+          }
+          lv_obj_scroll_to_view(row, LV_ANIM_ON);
+
+  # Sizes the microphone rings and shows/hides the hint for the current mode:
+  # full size in portrait, 3/4 in landscape (room for the buttons below it),
+  # and half size with no hint once the conversation needs the space.
+  - id: assist_mic_scale
+    parameters:
+      animate: bool
+    then:
+      - lambda: |-
+          const bool landscape = onx_panel_ui::width > onx_panel_ui::height;
+          const bool compact = id(assist_compact);
+          const int percent = compact ? 50 : landscape ? 75 : 100;
+          id(assist_mic_percent) = percent;
+          // Short landscape screens: the microphone already says "tap to talk".
+          if (compact || (landscape && onx_panel_ui::height < 300)) lv_obj_add_flag(id(assist_hint), LV_OBJ_FLAG_HIDDEN);
+          else lv_obj_remove_flag(id(assist_hint), LV_OBJ_FLAG_HIDDEN);
+          struct Ring { lv_obj_t *obj; int base; };
+          const Ring rings[] = {{id(assist_mic_ring), onx_geom::S(120)},
+                                {id(assist_mic_ring_inner), onx_geom::S(94)},
+                                {id(assist_mic), onx_geom::S(68)}};
+          // The emoji shrinks with the microphone (transform scale, 256 = 1x).
+          auto *icon = lv_obj_get_child(id(assist_mic), 0);
+          for (const auto &ring : rings) {
+            const int target = ring.base * percent / 100;
+            const int from = lv_obj_get_width(ring.obj);
+            auto apply = [](void *o, int32_t v) {
+              auto *obj = static_cast<lv_obj_t *>(o);
+              lv_obj_set_size(obj, v, v);
+              lv_obj_set_style_radius(obj, v / 2, 0);
+            };
+            lv_anim_delete(ring.obj, nullptr);
+            if (!animate || from <= 0 || from == target) { apply(ring.obj, target); continue; }
+            lv_anim_t a;
+            lv_anim_init(&a);
+            lv_anim_set_var(&a, ring.obj);
+            lv_anim_set_values(&a, from, target);
+            lv_anim_set_duration(&a, 300);
+            lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+            lv_anim_set_exec_cb(&a, apply);
+            lv_anim_start(&a);
+          }
+          if (icon) {
+            const int scale = 256 * percent / 100;
+            lv_obj_set_style_transform_pivot_x(icon, LV_PCT(50), 0);
+            lv_obj_set_style_transform_pivot_y(icon, LV_PCT(50), 0);
+            lv_anim_delete(icon, nullptr);
+            auto apply = [](void *o, int32_t v) { lv_obj_set_style_transform_scale(static_cast<lv_obj_t *>(o), v, 0); };
+            const int from = lv_obj_get_style_transform_scale_x(icon, LV_PART_MAIN);
+            if (!animate || from == scale) apply(icon, scale);
+            else {
+              lv_anim_t a;
+              lv_anim_init(&a);
+              lv_anim_set_var(&a, icon);
+              lv_anim_set_values(&a, from, scale);
+              lv_anim_set_duration(&a, 300);
+              lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+              lv_anim_set_exec_cb(&a, apply);
+              lv_anim_start(&a);
+            }
+          }
+
+  # Leave the reply on screen briefly, then return to the previous view.
+  - id: assist_finished
+    mode: restart
+    then:
+      - delay: 6s
+      - if:
+          condition:
+            lambda: 'return !onx_assist::local_busy() && !onx_assist_external::active;'
+          then:
+            - script.execute:
+                id: assist_pulse
+                active: false
+            - lvgl.widget.hide: assist_overlay
+            - lambda: |-
+                onx_assist_external::session = false;
+                id(room_panel)->set_overlay(esphome::room_companion::OVERLAY_ASSIST, false);
+
+lvgl:
+  top_layer:
+    widgets:
+      # Laid out like Home Assistant's voice dialog: the microphone in rings,
+      # the status, the conversation as bubbles (what was heard on the right,
+      # the reply on the left), a hint, then mute and Stop along the bottom.
+      - obj:
+          id: assist_overlay
+          hidden: true
+          x: 0
+          y: 0
+          width: ${display_width}
+          height: ${display_height}
+          radius: 0
+          bg_color: 0x101418
+          bg_opa: COVER
+          border_width: 0
+          pad_all: ${ (16 * (ui_scale | float)) | round | int }
+          pad_bottom: ${ (12 * (ui_scale | float)) | round | int }
+          scrollable: false
+          layout:
+            type: FLEX
+            flex_flow: COLUMN
+            flex_align_cross: CENTER
+            pad_row: ${ (8 * (ui_scale | float)) | round | int }
+          widgets:
+            # Microphone and status; in landscape also the hint and buttons.
+            - obj:
+                id: assist_side
+                width: 100%
+                height: SIZE_CONTENT
+                bg_opa: TRANSP
+                border_width: 0
+                pad_all: 0
+                scrollable: false
+                clickable: false
+                layout:
+                  type: FLEX
+                  flex_flow: COLUMN
+                  flex_align_main: CENTER
+                  flex_align_cross: CENTER
+                  pad_row: ${ (8 * (ui_scale | float)) | round | int }
+                widgets:
+                  # Microphone: tap to talk again, or to stop listening/speaking.
+                  - obj:
+                      id: assist_mic_ring
+                      width: ${ (120 * (ui_scale | float)) | round | int }
+                      height: ${ (120 * (ui_scale | float)) | round | int }
+                      radius: ${ (60 * (ui_scale | float)) | round | int }
+                      bg_color: 0x62B0FF
+                      bg_opa: 18%
+                      border_width: 0
+                      pad_all: 0
+                      scrollable: false
+                      on_click:
+                        - lambda: 'onx_assist::toggle();'
+                      widgets:
+                        - obj:
+                            id: assist_mic_ring_inner
+                            align: center
+                            width: ${ (94 * (ui_scale | float)) | round | int }
+                            height: ${ (94 * (ui_scale | float)) | round | int }
+                            radius: ${ (47 * (ui_scale | float)) | round | int }
+                            bg_color: 0x62B0FF
+                            bg_opa: 30%
+                            border_width: 0
+                            pad_all: 0
+                            scrollable: false
+                            clickable: false
+                            widgets:
+                              - obj:
+                                  id: assist_mic
+                                  align: center
+                                  width: ${ (68 * (ui_scale | float)) | round | int }
+                                  height: ${ (68 * (ui_scale | float)) | round | int }
+                                  radius: ${ (34 * (ui_scale | float)) | round | int }
+                                  bg_color: 0x62B0FF
+                                  bg_opa: COVER
+                                  border_width: 0
+                                  pad_all: 0
+                                  scrollable: false
+                                  clickable: false
+                                  widgets:
+                                    - label:
+                                        align: center
+                                        text: "🎤"
+                                        text_font: fonts_MiSans_Medium_32
+                                        text_color: 0xFFFFFF
+                  # Listening... / Thinking... / Speaking... or an error.
+                  - label:
+                      id: assist_status
+                      text: ""
+                      width: 100%
+                      long_mode: DOT
+                      text_align: CENTER
+                      text_font: fonts_MiSans_Medium_14
+                      text_color: 0x62B0FF
+                  # Pushes the hint and buttons to the bottom (landscape only).
+                  - obj:
+                      id: assist_side_spacer
+                      hidden: true
+                      width: 1
+                      height: 0
+                      bg_opa: TRANSP
+                      border_width: 0
+                      clickable: false
+                      scrollable: false
+            # The conversation, scrolled to the newest bubble.
+            - obj:
+                id: assist_conversation
+                width: 100%
+                flex_grow: 1
+                bg_opa: TRANSP
+                border_width: 0
+                pad_all: 0
+                pad_top: ${ (6 * (ui_scale | float)) | round | int }
+                scrollbar_mode: AUTO
+                scroll_dir: VER
+            - label:
+                id: assist_hint
+                text: "Tap the microphone to talk"
+                width: 100%
+                long_mode: DOT
+                text_align: CENTER
+                text_font: fonts_MiSans_Medium_12
+                text_color: 0x9C9C9E
+            # Mute and Stop.
+            - obj:
+                id: assist_controls
+                width: 100%
+                height: SIZE_CONTENT
+                bg_opa: TRANSP
+                border_width: 0
+                pad_all: 0
+                scrollable: false
+                clickable: false
+                layout:
+                  type: FLEX
+                  flex_flow: ROW
+                  flex_align_cross: CENTER
+                  pad_column: ${ (8 * (ui_scale | float)) | round | int }
+                widgets:
+                  - obj:
+                      id: assist_mute_button
+                      width: ${ (44 * (ui_scale | float)) | round | int }
+                      height: ${ (44 * (ui_scale | float)) | round | int }
+                      radius: ${ (12 * (ui_scale | float)) | round | int }
+                      bg_color: 0x232323
+                      bg_opa: COVER
+                      border_width: 0
+                      pad_all: 0
+                      scrollable: false
+                      on_click:
+                        - lambda: 'onx_assist::local_toggle_mute();'
+                        - script.execute: assist_sync_controls
+                      widgets:
+                        - image:
+                            align: center
+                            src: panel_mic_off_icon
+                            image_recolor: 0xFFFFFF
+                            image_recolor_opa: COVER
+                  - obj:
+                      id: assist_stop_button
+                      flex_grow: 1
+                      height: ${ (44 * (ui_scale | float)) | round | int }
+                      radius: ${ (12 * (ui_scale | float)) | round | int }
+                      bg_color: 0x232323
+                      bg_opa: COVER
+                      border_width: 0
+                      pad_all: 0
+                      scrollable: false
+                      on_click:
+                        - lambda: 'onx_assist::stop();'
+                      widgets:
+                        - label:
+                            align: center
+                            text: "Stop"
+                            text_font: fonts_MiSans_Medium_14
+                            text_color: 0xFFFFFF
+
+image:
+  - platform: file
+    file: "../../../assets/panel/microphone-off.svg"
+    id: panel_mic_off_icon
+    resize: ${ (22 * (ui_scale | float)) | round | int }x${ (22 * (ui_scale | float)) | round | int }
+    type: RGB565
+    transparency: alpha_channel

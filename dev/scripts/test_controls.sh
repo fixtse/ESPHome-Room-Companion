@@ -16,7 +16,7 @@ check() {
 if check c++ -std=c++17 -Idev/tests/touch_stubs dev/tests/test_touch_input.cpp -o "$output_dir/touch"; then
   check "$output_dir/touch"
 fi
-for name in control_state display_settings media_state icon_state icon_raster timer_state config_rules subscriptions paged_memory; do
+for name in assist_external control_state display_settings media_state icon_state icon_raster timer_state config_rules subscriptions paged_memory; do
   if check c++ -std=c++17 "dev/tests/test_${name}.cpp" -o "$output_dir/$name"; then
     check "$output_dir/$name"
   fi

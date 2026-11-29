@@ -17,6 +17,7 @@ packages:
   timers: !include features/timers.yaml
   dashboard: !include features/dashboard.yaml
   notifications: !include features/notifications.yaml
+  assist_ui: !include features/assist_ui.yaml
 
 preferences:
   flash_write_interval: 5s
@@ -68,5 +69,6 @@ esphome:
     - ../../src/onx_lyrics.h
     - ../../src/onx_entity_config.h
     - ../../src/onx_clock_sensors.h
+    - ../../src/onx_assist_external.h
     - ../../src/onx_presets.h
     - ../../src/onx_preview.h
