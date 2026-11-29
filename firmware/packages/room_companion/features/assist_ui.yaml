@@ -376,6 +376,9 @@ script:
   # reply on the left), drops the oldest beyond a short history and scrolls
   # so the newest is in view: a long bubble shows from its first line.
   - id: assist_add_bubble
+    # Bubbles arrive while the previous one waits to scroll again.
+    mode: queued
+    max_runs: 4
     parameters:
       text: string
       user: bool
@@ -428,7 +431,35 @@ script:
             id(assist_mic_scale).execute(true);
             lv_obj_update_layout(conversation);
           }
-          lv_obj_scroll_to_view(row, LV_ANIM_ON);
+      - script.execute: assist_scroll_latest
+      # Again once the microphone has finished shrinking (300 ms): the
+      # conversation is then taller, and the old position left a blank gap.
+      - delay: 350ms
+      - script.execute: assist_scroll_latest
+
+  # Shows the newest bubble: its first line when it is taller than the view,
+  # otherwise the end of the conversation. Never scrolls past the content.
+  - id: assist_scroll_latest
+    then:
+      - lambda: |-
+          auto *conversation = id(assist_conversation);
+          const uint32_t count = lv_obj_get_child_count(conversation);
+          if (count == 0) return;
+          lv_obj_update_layout(conversation);
+          auto *row = lv_obj_get_child(conversation, count - 1);
+          const int32_t view = lv_obj_get_content_height(conversation);
+          const int32_t now = lv_obj_get_scroll_y(conversation);
+          const int32_t max = std::max<int32_t>(0, now + lv_obj_get_scroll_bottom(conversation));
+          const int32_t row_top = lv_obj_get_y(row) - lv_obj_get_style_pad_top(conversation, LV_PART_MAIN);
+          const int32_t target = lv_obj_get_height(row) > view ? row_top : max;
+          lv_obj_scroll_to_y(conversation, std::clamp<int32_t>(target, 0, max), LV_ANIM_ON);
+
+  # A touch on the overlay keeps the reply up: the close delay starts again.
+  - id: assist_keep_open
+    then:
+      - lambda: |-
+          id(ui_presenter)->notify_user_activity();
+          if (id(assist_finished).is_running()) id(assist_finished).execute();
 
   # Sizes the microphone rings and shows/hides the hint for the current mode:
   # full size in portrait, 3/4 in landscape (room for the buttons below it),
@@ -518,6 +549,8 @@ lvgl:
       - obj:
           id: assist_overlay
           hidden: true
+          on_press:
+            - script.execute: assist_keep_open
           x: 0
           y: 0
           width: ${display_width}
@@ -619,6 +652,10 @@ lvgl:
             # The conversation, scrolled to the newest bubble.
             - obj:
                 id: assist_conversation
+                on_press:
+                  - script.execute: assist_keep_open
+                on_scroll_begin:
+                  - script.execute: assist_keep_open
                 width: 100%
                 flex_grow: 1
                 bg_opa: TRANSP
