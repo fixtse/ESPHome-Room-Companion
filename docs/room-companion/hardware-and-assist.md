@@ -82,7 +82,9 @@ In Home Assistant, configure an Assist pipeline including STT and TTS. Add the
 ESPHome device and select that pipeline for its Assist satellite. Start a
 request with the panel's **Talk** button (Assist page), the **BOOT** button, or
 the **Talk** button entity; tap again to stop. In dashboard mode Assist takes
-the screen and gives it back six seconds after the reply.
+the screen and gives it back after the reply: **Keep the Assist reply on screen** in Device
+settings → Assist sets how long (default 4 seconds, for this panel and a voice
+satellite).
 
 While Assist runs, a full-screen overlay (above the bottom bar) shows the status
 (*Listening…*, *Thinking…*, *Speaking…* or an error), what was heard in quotes,

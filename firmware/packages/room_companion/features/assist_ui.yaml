@@ -154,7 +154,7 @@ script:
               break;
             case E::TTS:
               if (hidden) id(assist_show).execute(std::string("Speaking..."));
-              id(assist_add_bubble).execute(onx_notification::plain_text(text, 512), false);
+              id(assist_add_bubble).execute(onx_assist_external::emphasis(onx_notification::plain_text(onx_assist_external::clean_reply(text), 512), onx_display_settings::accent()), false);
               lv_label_set_text(id(assist_status), "Speaking...");
               break;
             case E::ERROR:
@@ -411,9 +411,15 @@ script:
           lv_obj_set_width(label, LV_SIZE_CONTENT);
           lv_obj_update_layout(conversation);
           lv_obj_set_style_max_width(label, lv_obj_get_content_width(conversation) * 80 / 100, 0);
-          lv_obj_set_style_text_font(label, id(fonts_MiSans_Medium_14)->get_lv_font(), 0);
+          const lv_font_t *font = id(fonts_MiSans_Medium_14)->get_lv_font();
+          lv_obj_set_style_text_font(label, font, 0);
           lv_obj_set_style_text_color(label, lv_color_hex(user ? 0xFFFFFF : 0xD2D2D2), 0);
-          lv_label_set_text(label, text.c_str());
+          // Like notifications: colour emoji, and characters MiSans lacks
+          // (symbols in an LLM reply) fetched from Room Companion.
+          onx_glyphs::prefetch(text, font);
+          // Replies carry Markdown emphasis as recolor markup (onx_assist_external::emphasis).
+          if (!user && text.find('#') != std::string::npos) lv_label_set_recolor(label, true);
+          onx_emoji::set_label(label, text.c_str());
           lv_obj_update_layout(conversation);
           // Once the conversation overflows, make room for it: hide the hint
           // and shrink the microphone (animated) for the rest of the session.
@@ -488,7 +494,9 @@ script:
   - id: assist_finished
     mode: restart
     then:
-      - delay: 6s
+      # How long the reply stays once Assist (this panel's or a satellite's)
+      # is done: Device settings → Assist, default 4 s.
+      - delay: !lambda 'return onx_assist_external::close_ms();'
       - if:
           condition:
             lambda: 'return !onx_assist::local_busy() && !onx_assist_external::active;'

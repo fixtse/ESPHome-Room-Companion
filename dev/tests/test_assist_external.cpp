@@ -20,5 +20,13 @@ int main() {
   assert(tracker.accept(p));
   p.event = Event::NONE; p.sequence = 6;
   assert(!tracker.accept(p));
+  assert(clean_reply("Sunny, 21 °C \uE200cite\uE202turn0forecast0\uE201.") == "Sunny, 21 °C.");
+  assert(clean_reply("A\uE000B 🏠") == "AB 🏠");
+  assert(clean_reply("Hola") == "Hola");
+  assert(clean_reply("Está **nublado**. \uE200cite\uE202turn0forecast0\uE201") == "Está **nublado**.");
+  assert(emphasis("Está **nublado** y a __10 °C__.", 0x62B0FF) == "Está #62B0FF nublado# y a #62B0FF 10 °C#.");
+  assert(emphasis("Room #2 is **on**", 0x62B0FF) == "Room #2 is on");
+  assert(emphasis("snake_case * item", 0x62B0FF) == "snake_case * item");
+  assert(emphasis("a **b** c **d", 0x62B0FF) == "a #62B0FF b# c **d");
   return 0;
 }

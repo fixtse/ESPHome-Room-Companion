@@ -159,7 +159,7 @@ voice_assistant:
   on_tts_start:
     - script.execute:
         id: assist_add_bubble
-        text: !lambda 'return onx_notification::plain_text(x, 512);'
+        text: !lambda 'return onx_assist_external::emphasis(onx_notification::plain_text(onx_assist_external::clean_reply(x), 512), onx_display_settings::accent());'
         user: false
   on_idle:
     - script.execute:

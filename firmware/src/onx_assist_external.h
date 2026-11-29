@@ -13,6 +13,7 @@
 // overlay's microphone and Stop buttons press.
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <functional>
 #include <string>
 
@@ -63,6 +64,66 @@ inline Event event_from(const std::string &name) {
   if (name == "idle") return Event::IDLE;
   if (name == "error") return Event::ERROR;
   return Event::NONE;
+}
+
+// Removes citation markers some conversation agents (OpenAI web search) put in
+// replies, "\uE200cite\uE202turn0forecast0\uE201", and any other Private Use
+// Area character: no font has them, so they would show as boxes.
+inline std::string clean_reply(const std::string &text) {
+  std::string out;
+  out.reserve(text.size());
+  int depth = 0;
+  for (size_t i = 0; i < text.size();) {
+    const unsigned char c = text[i];
+    const size_t len = c < 0x80 ? 1 : (c >> 5) == 6 ? 2 : (c >> 4) == 14 ? 3 : (c >> 3) == 30 ? 4 : 1;
+    if (i + len > text.size()) break;
+    uint32_t cp = len == 1 ? c : len == 2 ? c & 0x1F : len == 3 ? c & 0x0F : c & 0x07;
+    for (size_t k = 1; k < len; ++k) cp = (cp << 6) | (static_cast<unsigned char>(text[i + k]) & 0x3F);
+    if (cp == 0xE200) ++depth;
+    else if (cp == 0xE201) { if (depth > 0) --depth; }
+    else if (depth == 0 && !(cp >= 0xE000 && cp <= 0xF8FF) && !(cp >= 0xF0000)) out.append(text, i, len);
+    i += len;
+  }
+  // Drop the space a removed marker leaves before punctuation or the end.
+  std::string tidy;
+  tidy.reserve(out.size());
+  for (size_t i = 0; i < out.size(); ++i) {
+    if (out[i] == ' ' && (i + 1 == out.size() || out[i + 1] == ' ' || out[i + 1] == '.' || out[i + 1] == ',' ||
+                          out[i + 1] == ';' || out[i + 1] == ':' || out[i + 1] == '!' || out[i + 1] == '?' || out[i + 1] == '\n'))
+      continue;
+    tidy += out[i];
+  }
+  return tidy;
+}
+
+// Markdown emphasis ("**bold**" or "__bold__") as LVGL recolor markup
+// ("#RRGGBB bold#", lv_label_set_recolor): labels cannot mix fonts, so
+// emphasis is drawn in `color`. Text that already has '#' would clash with
+// the markup, so its markers are only removed. The result contains '#' only
+// when it has markup.
+inline std::string emphasis(const std::string &text, uint32_t color) {
+  const bool markup = text.find('#') == std::string::npos;
+  // Only pairs are emphasis; a lone marker stays as typed.
+  size_t pairs = 0;
+  for (size_t i = 0; i + 1 < text.size(); ++i)
+    if ((text[i] == '*' || text[i] == '_') && text[i + 1] == text[i]) { ++pairs; ++i; }
+  if (pairs < 2) return text;
+  const size_t usable = pairs & ~size_t(1);
+  char open[10];
+  snprintf(open, sizeof(open), "#%06X ", static_cast<unsigned>(color & 0xFFFFFF));
+  std::string out;
+  out.reserve(text.size() + pairs * 8);
+  size_t seen = 0;
+  for (size_t i = 0; i < text.size(); ++i) {
+    if (seen < usable && i + 1 < text.size() && (text[i] == '*' || text[i] == '_') && text[i + 1] == text[i]) {
+      if (markup) out += seen % 2 == 0 ? std::string(open) : std::string("#");
+      ++seen;
+      ++i;
+      continue;
+    }
+    out += text[i];
+  }
+  return out;
 }
 
 // Decides what an update means. A repeated sequence number (HA resends the
@@ -131,14 +192,57 @@ inline void subscribe(esphome::api::APIServer *api) {
   tracker.reset();
   const std::string display = config.entity;
   if (display.empty() || api == nullptr) { onx_subs::registry.release(OWNER); return; }
-  onx_subs::registry.release(OWNER, &display);
+  onx_subs::registry.release(OWNER);
   onx_subs::registry.acquire(api, OWNER, display, "", [](esphome::StringRef raw) {
     Parsed parsed;
     if (!parse(raw.str(), parsed) || !tracker.accept(parsed)) return;
-    if ((parsed.event == Event::IDLE || parsed.event == Event::ERROR) && !active && !session) return;
+    // Only an open conversation can end (a second idle would restart the close delay).
+    if (parsed.event == Event::IDLE && !active) return;
+    if (parsed.event == Event::ERROR && !active && !session) return;
     last_event_ms = esphome::millis();
     on_event(parsed.event, parsed.text);
   });
+  // Home Assistant's own satellite entity says when the reply has finished
+  // (state idle), which ends the conversation even if the satellite's
+  // firmware does not report it.
+  const std::string satellite = device_entity(display, "assist_satellite", "_assist_satellite");
+  onx_subs::registry.acquire(api, OWNER, satellite, "", [](esphome::StringRef raw) {
+    if (!active || raw.str() != "idle") return;
+    last_event_ms = esphome::millis();
+    on_event(Event::IDLE, "");
+  });
+}
+
+// Seconds the reply stays on screen after the satellite goes idle (1-30).
+struct Close { uint32_t magic{0x4F4E5843}; uint8_t seconds{4}; };
+inline Close close;
+inline bool close_loaded = false;
+inline esphome::ESPPreferenceObject close_preference;
+inline void load_close() {
+  if (close_loaded || esphome::global_preferences == nullptr) return;
+  close_preference = esphome::global_preferences->make_preference<Close>(esphome::fnv1_hash("onx.assist_external_close.v1"));
+  Close saved{};
+  if (close_preference.load(&saved) && saved.magic == 0x4F4E5843 && saved.seconds >= 1 && saved.seconds <= 30) close = saved;
+  close_loaded = true;
+}
+inline uint32_t close_ms() { load_close(); return uint32_t(close.seconds) * 1000U; }
+inline uint8_t close_seconds() { load_close(); return close.seconds; }
+inline bool valid_close(const std::string &value) {
+  if (value.empty()) return true;
+  if (value.size() > 2 || value.find_first_not_of("0123456789") != std::string::npos) return false;
+  const int v = std::atoi(value.c_str());
+  return v >= 1 && v <= 30;
+}
+inline bool save_close(const std::string &value) {
+  load_close();
+  if (value.empty()) return true;
+  if (!valid_close(value)) return false;
+  Close next = close;
+  next.seconds = uint8_t(std::atoi(value.c_str()));
+  if (next.seconds == close.seconds) return true;
+  if (!close_preference.save(&next) || !esphome::global_preferences->sync()) return false;
+  close = next;
+  return true;
 }
 
 // "none" turns it off; empty leaves it unchanged.
