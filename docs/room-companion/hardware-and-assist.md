@@ -84,12 +84,14 @@ request with the panel's **Talk** button (Assist page), the **BOOT** button, or
 the **Talk** button entity; tap again to stop. In dashboard mode Assist takes
 the screen and gives it back after the reply: **Keep the Assist reply on screen** in Device
 settings → Assist sets how long (default 4 seconds, for this panel and a voice
-satellite).
+satellite). A bar along the bottom shrinks until it closes (**Show the close
+countdown**); touching or scrolling the conversation starts the time again.
 
 While Assist runs, a full-screen overlay (above the bottom bar) shows the status
 (*Listening…*, *Thinking…*, *Speaking…* or an error), what was heard in quotes,
 the reply in a card, and a large microphone button in the accent colour. Tap the
-microphone to talk again or to stop; swipe horizontally to close the overlay.
+microphone to talk again or to stop; swipe right from the left edge to close the
+overlay. A voice satellite keeps speaking after that swipe; only **Stop** stops it.
 
 Assist can also drive the panel itself: open an entity, show a page or switch
 presets by voice, on the panel that heard the request. See

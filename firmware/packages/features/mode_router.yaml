@@ -226,6 +226,7 @@ onx_config_web:
         root["assist_mute_media"] = onx_display_settings::assist_mute_media.enabled?"1":"0";
         root["assist_satellite"] = onx_assist_external::entity();
         root["assist_close"] = std::to_string(onx_assist_external::close_seconds());
+        root["assist_countdown"] = onx_assist_external::show_countdown()?"1":"0";
         root["assist_local"] = onx_assist::local_available?"1":"0";
         onx_clock_sensors::load();
         root["clock_temperature"] = std::string(onx_clock_sensors::config.temperature);
@@ -253,6 +254,7 @@ onx_config_web:
           (!query.assist_mute_media.empty() && query.assist_mute_media!="0" && query.assist_mute_media!="1") ||
           !onx_assist_external::valid_setting(query.assist_satellite) ||
           !onx_assist_external::valid_close(query.assist_close) ||
+          !onx_assist_external::valid_countdown(query.assist_countdown) ||
           (query.clock_temperature!="none" && !onx_clock_sensors::valid(query.clock_temperature)) ||
           (query.clock_humidity!="none" && !onx_clock_sensors::valid(query.clock_humidity)) ||
           !onx_clock_sensors::valid_layout(query.clock_layout) ||
@@ -290,8 +292,9 @@ onx_config_web:
         return onx_entity_config::error("Could not persist Assist settings; retry");
       if (!onx_assist_external::save(id(api_server), query.assist_satellite))
         return onx_entity_config::error("Could not save the voice satellite; retry");
-      if (!onx_assist_external::save_close(query.assist_close))
-        return onx_entity_config::error("Could not save the voice satellite; retry");
+      if (!onx_assist_external::save_close(query.assist_close) ||
+          !onx_assist_external::save_countdown(query.assist_countdown))
+        return onx_entity_config::error("Could not save the Assist settings; retry");
       // Panels apply a new orientation at boot (panel.yaml restarts after a change).
       auto standby_call = id(standby_timeout_seconds).make_call();
       standby_call.set_value(standby); standby_call.perform();

@@ -245,6 +245,33 @@ inline bool save_close(const std::string &value) {
   return true;
 }
 
+// A bar along the bottom of the overlay shrinks over the close delay.
+struct Countdown { uint32_t magic{0x4F4E5842}; uint8_t show{1}; };
+inline Countdown countdown;
+inline bool countdown_loaded = false;
+inline esphome::ESPPreferenceObject countdown_preference;
+inline bool show_countdown() {
+  if (!countdown_loaded && esphome::global_preferences != nullptr) {
+    countdown_preference = esphome::global_preferences->make_preference<Countdown>(esphome::fnv1_hash("onx.assist_countdown.v1"));
+    Countdown saved{};
+    if (countdown_preference.load(&saved) && saved.magic == 0x4F4E5842 && saved.show <= 1) countdown = saved;
+    countdown_loaded = true;
+  }
+  return countdown.show != 0;
+}
+inline bool valid_countdown(const std::string &value) { return value.empty() || value == "0" || value == "1"; }
+inline bool save_countdown(const std::string &value) {
+  show_countdown();
+  if (value.empty()) return true;
+  if (!valid_countdown(value)) return false;
+  Countdown next = countdown;
+  next.show = value == "1" ? 1 : 0;
+  if (next.show == countdown.show) return true;
+  if (!countdown_preference.save(&next) || !esphome::global_preferences->sync()) return false;
+  countdown = next;
+  return true;
+}
+
 // "none" turns it off; empty leaves it unchanged.
 inline bool valid_setting(const std::string &value) { return value.empty() || value == "none" || valid_entity(value); }
 inline bool save(esphome::api::APIServer *api, const std::string &value) {

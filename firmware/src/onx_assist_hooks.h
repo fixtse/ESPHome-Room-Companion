@@ -13,6 +13,8 @@ inline std::function<bool()> overlay_visible = []() { return false; };
 inline std::function<bool()> running = []() { return false; };
 inline std::function<void()> toggle = []() {};
 inline std::function<void()> stop = []() {};
+// The back swipe on the overlay.
+inline std::function<void()> back = []() {};
 // Hides the overlay after Assist changed the shown page; a reply keeps playing.
 inline std::function<void()> dismiss = []() {};
 inline std::function<void(int, int)> resize = [](int, int) {};

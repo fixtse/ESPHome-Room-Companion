@@ -225,7 +225,9 @@ detection. Okay Nabu is the default on a fresh setup. **Wake word sensitivity**
 adjusts the Okay Nabu/Jarvis/Mycroft thresholds; Kenobi retains its model default.
 
 **Stop** is an internal contextual model: it silences a ringing timer or stops
-an announcement after its first second. Activation phrases also stop a ringing
+an announcement after its first second. It does not listen during an Assist
+reply: the panel has no echo cancellation, so words in the reply could set it
+off; use the **Stop** button or the microphone instead. Activation phrases also stop a ringing
 timer or interrupt a reply. **Snooze** is enabled only while a local timer rings
 and **Timer snooze enabled** is on. It silences the alert and rings again after
 **Timer snooze duration** (1–30 minutes, default 5); it does not restart HA's

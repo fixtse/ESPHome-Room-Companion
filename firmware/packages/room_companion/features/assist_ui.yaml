@@ -53,6 +53,12 @@ esphome:
               if (onx_assist::local_available) onx_assist::local_stop();
               else id(assist_close).execute();
             };
+            // Back swipe: hides the overlay. A satellite keeps speaking (only
+            // Stop stops it); the panel's own Assist stops as before.
+            onx_assist::back = []() {
+              if (ext::session) { id(assist_close).execute(); return; }
+              onx_assist::stop();
+            };
             onx_assist::dismiss = []() {
               if (lv_obj_has_flag(id(assist_overlay), LV_OBJ_FLAG_HIDDEN)) return;
               id(assist_finished).stop();
@@ -61,7 +67,10 @@ esphome:
               ext::session = false;
               id(room_panel)->set_overlay(esphome::room_companion::OVERLAY_ASSIST, false);
             };
-            onx_assist::resize = [](int w, int h) { lv_obj_set_size(id(assist_overlay), w, h); };
+            onx_assist::resize = [](int w, int h) {
+              lv_obj_set_size(id(assist_overlay), w, h);
+              lv_obj_set_width(id(assist_countdown), w);
+            };
             ext::on_event = [](ext::Event event, const std::string &text) {
               // The panel's own conversation keeps the screen.
               if (onx_assist::local_running()) return;
@@ -527,7 +536,32 @@ script:
     then:
       # How long the reply stays once Assist (this panel's or a satellite's)
       # is done: Device settings → Assist, default 4 s.
+      - lambda: |-
+          auto *bar = id(assist_countdown);
+          lv_anim_delete(bar, nullptr);
+          if (!onx_assist_external::show_countdown()) { lv_obj_add_flag(bar, LV_OBJ_FLAG_HIDDEN); return; }
+          lv_obj_set_style_bg_color(bar, lv_color_hex(onx_display_settings::accent()), LV_PART_INDICATOR);
+          lv_bar_set_value(bar, 1000, LV_ANIM_OFF);
+          lv_obj_remove_flag(bar, LV_OBJ_FLAG_HIDDEN);
+          lv_anim_t a;
+          lv_anim_init(&a);
+          lv_anim_set_var(&a, bar);
+          lv_anim_set_values(&a, 1000, 0);
+          lv_anim_set_duration(&a, onx_assist_external::close_ms());
+          // Hides itself when the countdown is cancelled (Assist started
+          // again, Stop, back): every path stops assist_finished.
+          lv_anim_set_exec_cb(&a, [](void *obj, int32_t v) {
+            auto *o = static_cast<lv_obj_t *>(obj);
+            if (!id(assist_finished).is_running()) {
+              lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+              lv_anim_delete(o, nullptr);
+              return;
+            }
+            lv_bar_set_value(o, v, LV_ANIM_OFF);
+          });
+          lv_anim_start(&a);
       - delay: !lambda 'return onx_assist_external::close_ms();'
+      - lambda: 'lv_obj_add_flag(id(assist_countdown), LV_OBJ_FLAG_HIDDEN);'
       - if:
           condition:
             lambda: 'return !onx_assist::local_busy() && !onx_assist_external::active;'
@@ -725,6 +759,28 @@ lvgl:
                             text: "Stop"
                             text_font: fonts_MiSans_Medium_14
                             text_color: 0xFFFFFF
+            # Close countdown: shrinks over the close delay (Device settings →
+            # Assist → Show the close countdown); assist_finished drives it.
+            - bar:
+                id: assist_countdown
+                hidden: true
+                floating: true
+                clickable: false
+                align: BOTTOM_LEFT
+                x: ${ 0 - ((16 * (ui_scale | float)) | round | int) }
+                y: ${ (12 * (ui_scale | float)) | round | int }
+                width: ${display_width}
+                height: ${ (4 * (ui_scale | float)) | round | int }
+                min_value: 0
+                max_value: 1000
+                value: 1000
+                radius: 0
+                bg_color: 0x101418
+                bg_opa: TRANSP
+                indicator:
+                  radius: 0
+                  bg_color: 0x62B0FF
+                  bg_opa: COVER
 
 image:
   - platform: file

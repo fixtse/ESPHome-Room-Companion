@@ -135,7 +135,11 @@ interval:
           if (announcing && !was_announcing) announcement_since = millis();
           was_announcing = announcing;
           const bool ringing = onx_panel_detail::timers.ringing;
-          const bool stop = enabled && (ringing || (announcing && millis() - announcement_since >= 1000));
+          // Not during Assist's own reply: without echo cancellation the
+          // microphone hears the speaker, and words in the reply ("¡Por qué
+          // elegir!") set off "Stop". The Stop button and microphone still work.
+          const bool stop = enabled && (ringing || (announcing && !id(assist).is_running() &&
+                                                    millis() - announcement_since >= 1000));
           const bool snooze = enabled && ringing && id(timer_snooze_enabled).state;
           // Avoid repeated enable/disable calls and preserve HA's chosen wake phrase.
           if (id(wake_stop).is_enabled() != stop) {

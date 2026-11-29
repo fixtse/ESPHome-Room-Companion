@@ -45,6 +45,8 @@ onx_touch_input:
   # stream only from the left edge.
   edge_back: |-
     if (onx_panel_detail::timers.overlay) return false;
+    // The Assist conversation scrolls: only a swipe from the left edge closes it.
+    if (onx_assist::overlay_visible()) return true;
     return id(room_panel)->dashboard_open() && !onx_notification_ui::panel_open && onx_notification_ui::detail_id == 0;
   # Except media and timers, a swipe that starts on a control (slider,
   # scrolling row) stays with that control.
@@ -108,7 +110,7 @@ script:
           if (onx_notification_ui::detail_id != 0) { onx_notification_ui::close_detail(); return; }
           if (onx_notification_ui::panel_open) { onx_notification_ui::close_panel(); return; }
           if (onx_panel_detail::timers.overlay) { id(timer_close).execute(); return; }
-          if (onx_assist::overlay_visible()) { onx_assist::stop(); return; }
+          if (onx_assist::overlay_visible()) { onx_assist::back(); return; }
           if (id(room_panel)->dashboard_open()) {
             if (onx_notification::center.toast_visible(millis())) onx_notification::center.hide_toast();
             else id(room_panel)->close_dashboard();
