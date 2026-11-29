@@ -47,6 +47,30 @@ Made by [fixtSE](https://fixtse.com/).
 
 ![The same app in landscape: split page, synced lyrics, climate and an action grid](docs/images/landscape.png)
 
+### Control it with your voice
+
+Ask for what you want to see and the panel that heard you shows it. Room
+Companion is more than an Assist satellite: your voice can drive the screen
+itself.
+
+- **Show any entity.** *"Show the thermostat"* or *"show the front door"*
+  opens its full-screen control. Every entity on the panel works without
+  exposing each one to Assist.
+- **Jump to a page.** *"Show the weather page."*
+- **Switch presets.** *"Switch to the evening preset"* swaps your whole
+  layout, pages and controls included.
+- **No need to say "on the panel".** Requests go to the panel in the room you
+  spoke in, even when a Voice PE or phone heard you.
+- **Works with any agent.** Use an LLM conversation agent, or Home Assistant's
+  built-in agent through a ready-made automation (English and Spanish).
+- **On-device wake word.** The wake-word firmware listens for *Okay Nabu*,
+  *Hey Jarvis*, *Hey Mycroft* or *Kenobi* on the panel itself (microphone
+  required).
+
+![Voice requests opening the thermostat, the front-door camera, the weather page and the evening preset](docs/images/voice.png)
+
+[Set up voice control](docs/room-companion/assist-show-entity.md)
+
 ### Configure everything from your browser
 
 Open **Visit** from the panel's Home Assistant device page. Build pages, pick

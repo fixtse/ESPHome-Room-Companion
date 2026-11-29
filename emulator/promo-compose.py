@@ -210,7 +210,47 @@ def landscape():
     save(c, 'landscape.png')
 
 
+def voice():
+    items = [('"Okay Nabu, show the thermostat"', 'detail-climate_calentador', 'Opens any entity'),
+             ('"Show the front door"', 'detail-camera_front_door', 'Cameras too'),
+             ('"Show the weather page"', 'page02', 'Jumps to a page'),
+             ('"Switch to the evening preset"', 'preset-progress', 'Changes the whole layout')]
+    frames = [(device(shot(35, s), 0.95), said, label) for said, s, label in items]
+    fw, fh = frames[0][0].size
+    gap, top = 56, 300
+    W = len(frames) * fw + (len(frames) + 1) * gap + 40
+    H = top + fh + 120
+    c = backdrop(W, H)
+    caption(c, 'Just ask the panel', W / 2, 50, 54, TEXT)
+    caption(c, 'Say what you want to see. The panel that heard you shows it: any entity, page or preset.', W / 2, 122, 26, MUTED)
+    x0 = (W - (len(frames) * fw + (len(frames) - 1) * gap)) // 2
+    d = ImageDraw.Draw(c)
+    f = font(23)
+    for i, (frame, said, label) in enumerate(frames):
+        x = x0 + i * (fw + gap)
+        # Speech bubble above the panel, its tail pointing down at it.
+        lines, line = [], ''
+        for word in said.split():
+            test = (line + ' ' + word).strip()
+            if d.textlength(test, font=f) > fw - 40 and line:
+                lines.append(line); line = word
+            else:
+                line = test
+        lines.append(line)
+        bh = 22 + 32 * len(lines)
+        by = top - 40 - bh
+        d.rounded_rectangle((x, by, x + fw, by + bh), 22, fill=(36, 70, 120), outline=ACCENT, width=2)
+        d.polygon([(x + fw / 2 - 14, by + bh), (x + fw / 2 + 14, by + bh), (x + fw / 2, by + bh + 18)], fill=(36, 70, 120))
+        for j, t in enumerate(lines):
+            tw = d.textlength(t, font=f)
+            d.text((x + (fw - tw) / 2, by + 12 + j * 32), t, font=f, fill=TEXT)
+        place(c, frame, x, top)
+        caption(c, label, x + fw / 2, top + fh + 18, 24, TEXT)
+    save(c, 'voice.png')
+
+
 hero()
+voice()
 landscape()
 gallery([('page01', 'Split'), ('page02', 'Large + 3'), ('page04', 'Action grid'),
          ('page07', 'Card + chips'), ('page05', 'Cameras & vacuums')],

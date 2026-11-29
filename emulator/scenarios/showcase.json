@@ -556,6 +556,15 @@
    "name": "status-timer-music",
    "timer": "4:32 +1",
    "media": true
+  },
+  {
+   "name": "preset-progress",
+   "entity": "light.living_room",
+   "busy": {
+    "name": "Evening",
+    "done": 3,
+    "total": 8
+   }
   }
  ]
 }
