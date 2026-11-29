@@ -10,7 +10,7 @@ from pathlib import Path
 
 FONTS = Path('packages/base/fonts.yaml').read_text()
 PANEL = Path('packages/room_companion/panel.yaml').read_text()
-DETAIL = Path('onx_panel_detail.h').read_text()
+DETAIL = Path('src/onx_panel_detail.h').read_text()
 
 
 def fonts(text):

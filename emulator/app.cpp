@@ -240,6 +240,10 @@ void set_field(custom_logic_entity_sub::EntityDetailState &d, const std::string 
 
 // A generated 96x96 RGB565 cover: warm and cool blobs on a dark field.
 std::set<std::string> demo_artwork, wide_artwork;
+// "artwork": "path/to/image.jpg|png" (from the repository root) shows that file
+// instead, sized by "artwork_size": [w, h] (default 320 x 180).
+struct ArtworkFile { std::string path; int w{320}, h{180}; };
+std::map<std::string, ArtworkFile> artwork_files;
 // "quick_actions": N gives the entity N quick actions (the list button on its detail).
 std::map<std::string, onx_playlist::Config> quick_lists;
 // A generated cover: 96x96, or a 160x90 video thumbnail when wide.
@@ -329,7 +333,9 @@ std::vector<Shot> load_scenario(const std::string &path) {
         lights[id] = st;
       } else if (k == "media_position" || k == "media_duration" || k == "lyrics" || k == "artwork" || k == "quick_actions") {
         // Handled below, once the state is known.
-      } else if (k != "entity_id" && k != "name" && k != "unavailable" && k != "detail" && k != "history" && k != "secondary" && k != "rooms" && k != "room_picker" && k != "cover_presets" && k != "cover_presets_enabled") set_field(d, k, kv.value());
+      } else if (k == "device_class") {
+        onx_icon_state::metadata[slot].device_class = kv.value().as<std::string>();  // Home Assistant's device class.
+      } else if (k != "entity_id" && k != "name" && k != "unavailable" && k != "detail" && k != "history" && k != "secondary" && k != "rooms" && k != "room_picker" && k != "cover_presets" && k != "cover_presets_enabled" && k != "artwork_size") set_field(d, k, kv.value());
     }
     // Media position (seconds) and synced lyrics (LRC text, as the integration sends).
     if (e["media_duration"].is<float>()) d.progress.set_duration(e["media_duration"].as<float>());
@@ -357,6 +363,11 @@ std::vector<Shot> load_scenario(const std::string &path) {
     }
     if (e["artwork"] == "demo" || e["artwork"] == "wide") demo_artwork.insert(id);
     if (e["artwork"] == "wide") wide_artwork.insert(id);
+    if (e["artwork"].is<const char *>() && std::string(e["artwork"] | "").find('.') != std::string::npos) {
+      ArtworkFile f{e["artwork"].as<std::string>()};
+      if (e["artwork_size"].is<JsonArrayConst>()) { f.w = e["artwork_size"][0] | 320; f.h = e["artwork_size"][1] | 180; }
+      artwork_files[id] = f;
+    }
     if (e["quick_actions"].is<int>()) {
       auto &q = quick_lists[id];
       q.count = uint8_t(std::clamp(e["quick_actions"].as<int>(), 0, int(onx_playlist::MAX_ENTRIES)));
@@ -598,6 +609,8 @@ void setup() {
     return it == quick_lists.end() ? nullptr : &it->second;
   };
   onx_panel_detail::artwork_source = [](const std::string &entity) -> const void * {
+    if (auto it = artwork_files.find(entity); it != artwork_files.end())
+      return lvgl_emu::image(root + "/" + it->second.path, it->second.w, it->second.h);
     return demo_artwork.count(entity) ? &demo_cover(wide_artwork.count(entity) > 0) : nullptr;
   };
   // As panel.yaml: a vacuum's map camera is its secondary entity

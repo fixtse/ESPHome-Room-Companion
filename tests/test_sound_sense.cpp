@@ -1,4 +1,4 @@
-#include "../onx_sound_sense.h"
+#include "../src/onx_sound_sense.h"
 #include <cassert>
 #include <vector>
 #include <string>

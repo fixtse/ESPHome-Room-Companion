@@ -1,4 +1,4 @@
-#include "../onx_registry_queue.h"
+#include "../src/onx_registry_queue.h"
 #include <cassert>
 #include <string>
 #include <thread>

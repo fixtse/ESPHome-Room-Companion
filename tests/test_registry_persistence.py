@@ -1,6 +1,6 @@
 """Run production chunk persistence against a backend that tracks queued RAM."""
 import pathlib, subprocess, tempfile, re
-source=(pathlib.Path(__file__).resolve().parents[1]/'custom_logic.h').read_text()
+source=(pathlib.Path(__file__).resolve().parents[1]/'src'/'custom_logic.h').read_text()
 start=source.index('inline bool save_ha_entities(const StoredHaEntities &entities) {')
 end=source.index('\ninline bool save_ha_areas',start)
 constants='\n'.join(re.findall(r'^static constexpr size_t (?:MAX_HA_ENTITY_COUNT|HA_ENTITY_PREF_CHUNK_SIZE|MAX_HA_ENTITY_ID_LENGTH|MAX_HA_FRIENDLY_NAME_LENGTH|MAX_HA_AREA_NAME_LENGTH) = .*?;',source,re.M))

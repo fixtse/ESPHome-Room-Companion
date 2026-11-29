@@ -1,5 +1,5 @@
 // Room Companion integration URLs (onx_companion.h). Host build: no NVS.
-#include "../onx_companion.h"
+#include "../src/onx_companion.h"
 #include <cassert>
 int main() {
   using namespace onx_companion;

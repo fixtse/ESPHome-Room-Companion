@@ -14,7 +14,7 @@ def regex_domains(source, marker):
 
 class EntityDomains(unittest.TestCase):
     def test_web_filters_match_firmware(self):
-        logic = (ROOT / 'custom_logic.h').read_text()
+        logic = (ROOT / 'src' / 'custom_logic.h').read_text()
         start = logic.index('inline bool is_supported_normal_device_entity_id(const char *entity_id) {')
         body = logic[start:logic.index('\n}', start)]
         firmware = {d for d, n in re.findall(r'strncmp\(entity_id, "([a-z_]+)\.", (\d+)\)', body)}

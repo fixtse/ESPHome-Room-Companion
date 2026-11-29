@@ -110,3 +110,11 @@ provides the feature/entity interface reference (revision
 CC BY-NC-SA 4.0. It is not vendored or imported here: `onx_sound_sense.h` and the
 panel package are independently implemented under this project's license for
 16-bit PDM capture, allocation-free metering and main-loop state publication.
+
+## README and emulator promotional images
+
+`emulator/promo-assets/front-door.jpg` (shown in `docs/images/camera-vacuum.png`
+and `docs/images/pages.png`) is derived from "A man in red polo shirt holding a
+box" by RDNE Stock project on Pexels (https://www.pexels.com/photo/7363160/),
+used under the Pexels License. The vacuum map in `emulator/promo-assets/` was
+drawn for this project.

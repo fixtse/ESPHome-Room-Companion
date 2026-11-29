@@ -826,6 +826,51 @@ inline uint32_t light_fill_color(const std::string &e, const EntityDetailState &
   if (s.color_temperature_kelvin) return onx_light::kelvin(s.color_temperature_kelvin);
   return accent();
 }
+// Home Assistant's default state colour for an entity (as its frontend tints
+// tiles and badges), or 0 when Home Assistant leaves it uncoloured. Lights use
+// their own colour; battery sensors go green / orange / red with the level.
+inline uint32_t state_color(const std::string &e, const EntityDetailState *d) {
+  if (d == nullptr || !d->available) return 0;
+  const std::string domain = e.substr(0, e.find('.'));
+  const std::string state = shown_state(e, d->state), cls = onx_detail_view::sensor_class(e);
+  constexpr uint32_t AMBER = 0xFFC107, ORANGE = 0xFF9800, DEEP_ORANGE = 0xFF5722, RED = 0xF44336, GREEN = 0x4CAF50,
+                     BLUE = 0x2196F3, CYAN = 0x00BCD4, TEAL = 0x009688, PURPLE = 0x9C27B0, LIGHT_BLUE = 0x03A9F4;
+  if (domain == "light") {
+    if (state != "on") return 0;
+    const auto s = light_state ? light_state(e) : esphome::onx_storage::NormalLightState{};
+    const uint32_t c = light_fill_color(e, *d, s);
+    return c == accent() ? AMBER : c;
+  }
+  if (domain == "switch" || domain == "input_boolean" || domain == "automation") return state == "on" ? AMBER : 0;
+  if (domain == "fan") return state == "on" ? CYAN : 0;
+  if (domain == "binary_sensor") {
+    if (state != "on") return 0;
+    if (cls == "battery" || cls == "problem" || cls == "safety" || cls == "smoke" || cls == "gas" || cls == "carbon_monoxide" ||
+        cls == "heat" || cls == "moisture" || cls == "tamper")
+      return RED;
+    return AMBER;
+  }
+  if (domain == "climate") {
+    if (state == "heat") return DEEP_ORANGE;
+    if (state == "cool") return BLUE;
+    if (state == "heat_cool") return AMBER;
+    if (state == "auto") return GREEN;
+    if (state == "dry") return ORANGE;
+    if (state == "fan_only") return CYAN;
+    return 0;
+  }
+  if (domain == "cover") return state == "open" || state == "opening" ? PURPLE : 0;
+  if (domain == "lock") return state == "locked" ? GREEN : state == "unlocked" || state == "open" ? RED : state == "jammed" ? RED : 0;
+  if (domain == "alarm_control_panel") return state == "triggered" ? RED : state.rfind("armed", 0) == 0 ? GREEN : 0;
+  if (domain == "vacuum") return state == "cleaning" || state == "returning" ? TEAL : 0;
+  if (domain == "media_player") return state == "playing" ? LIGHT_BLUE : 0;
+  if (domain == "sensor" && cls == "battery") {
+    const float v = std::strtof(d->state.c_str(), nullptr);
+    if (d->state.empty() || !std::isfinite(v)) return 0;
+    return v >= 70 ? GREEN : v >= 30 ? ORANGE : RED;
+  }
+  return 0;
+}
 __attribute__((noinline)) inline void build_light(const Layout &l, const std::string &e, const EntityDetailState &d, const std::string &title) {
   const auto s = light_state ? light_state(e) : esphome::onx_storage::NormalLightState{};
   const bool on = d.available && (s.is_on ? shown_state(e, "on") : shown_state(e, "off")) == "on";
@@ -2508,15 +2553,22 @@ inline bool hero_text(const std::string &s) {  // Also allows the degree sign.
   for (size_t at; (at = rest.find(degree)) != std::string::npos;) rest.erase(at, degree.size());
   return hero_safe(rest);
 }
+// The font a large reading uses in width w: the hero font when it fits (and
+// is allowed), else big, else title. The unit sits P(2) after the value.
+inline const lv_font_t *reading_font(const std::string &value, const std::string &unit, int w, bool hero = true) {
+  const std::string u = unit.empty() ? "" : (unit == "%" || unit == "°" ? unit : " " + unit);
+  const int uw = u.empty() ? 0 : P(2) + text_width(u, fonts.title);
+  return hero && hero_safe(value) && text_width(value, fonts.hero) + uw <= w ? fonts.hero
+         : text_width(value, fonts.big) + uw <= w                            ? fonts.big
+                                                                              : fonts.title;
+}
 // A large reading with its unit set smaller on the same baseline. Returns the
-// height used.
+// height used. `font` overrides the choice (a split row's shared size).
 inline int reading(lv_obj_t *parent, const std::string &value, const std::string &unit, int x, int y, int w,
-                   bool hero = true) {
+                   bool hero = true, const lv_font_t *font = nullptr) {
   const std::string u = unit.empty() ? "" : (unit == "%" || unit == "°" ? unit : " " + unit);
   const int uw = u.empty() ? 0 : text_width(u, fonts.title);
-  const lv_font_t *font = hero && hero_safe(value) && text_width(value, fonts.hero) + uw <= w ? fonts.hero
-                          : text_width(value, fonts.big) + uw <= w                             ? fonts.big
-                                                                                                : fonts.title;
+  if (font == nullptr) font = reading_font(value, unit, w, hero);
   const int vw = std::min(text_width(value, font), w - uw);
   text(parent, value, font, TEXT(), x, y, vw + 1);
   const int base = y + font->line_height - font->base_line;  // Baseline of the value.
@@ -2524,6 +2576,23 @@ inline int reading(lv_obj_t *parent, const std::string &value, const std::string
     text(parent, u, fonts.title, SOFT_TEXT(), x + vw + P(2), base - (fonts.title->line_height - fonts.title->base_line),
          w - vw - P(2));
   return line(font);
+}
+// The tiles of the main page being built, so a split row's cards can agree.
+inline std::vector<std::pair<std::string, struct Rect>> page_cards;
+// A card's reading font, made the same as its split-row partner's: the
+// smaller of the two, so 21.4 °C and 8.6 °C side by side match.
+inline const lv_font_t *shared_reading_font(const std::string &entity, const struct Rect &r, int pad, const std::string &value,
+                                            const std::string &unit, bool hero) {
+  const lv_font_t *font = reading_font(value, unit, r.w - 2 * pad, hero);
+  for (const auto &[other, o] : page_cards) {
+    if (other == entity || o.y != r.y || o.h != r.h || o.x == r.x) continue;
+    const auto *d = custom_logic_entity_sub::entity_detail(other);
+    if (d == nullptr || !d->available || d->state.empty() || !std::isfinite(std::strtof(d->state.c_str(), nullptr))) break;
+    const lv_font_t *f = reading_font(onx_detail_view::compact(d->state), d->unit, o.w - 2 * pad, hero);
+    if (line(f) < line(font)) font = f;
+    break;
+  }
+  return font;
 }
 // A rounded level bar (0..1) with an accent fill.
 inline void level(lv_obj_t *parent, int x, int y, int w, int h, float fraction) {
@@ -4688,17 +4757,17 @@ inline void card_generic(lv_obj_t *c, const Tile &t, const EntityDetailState *d)
         const int i = onx_sensor_view::index(e);
         std::string stats = onx_sensor_view::states[i].range_label() + "  ·  min " + fmt(ch->lo, 1) + "  ·  max " + fmt(ch->hi, 1);
         text(c, stats, fonts.small, MUTED(), pad, sy, r.w - 2 * pad);
-        if (std::fabs(delta) >= 0.05f)
-          text(c, std::string(delta > 0 ? "+" : "-") + fmt(std::fabs(delta), 1), fonts.small, accent(), pad, sy, r.w - 2 * pad,
-               LV_TEXT_ALIGN_RIGHT);
+        const std::string change = std::string(delta > 0 ? "+" : "-") + fmt(std::fabs(delta), 1);
+        if (std::fabs(delta) >= 0.05f && text_width(stats, fonts.small) + P(12) + text_width(change, fonts.small) <= r.w - 2 * pad)
+          text(c, change, fonts.small, accent(), pad, sy, r.w - 2 * pad, LV_TEXT_ALIGN_RIGHT);
         if (bar) level(c, pad, bottom + P(10), r.w - 2 * pad, P(12), t.ring / 1000.0f);
         return;
       }
     }
   }
   const bool hero = bottom - vy >= line(fonts.hero) && numeric && hero_safe(value);
-  const int vh = hero ? line(fonts.hero) : line(fonts.big);
-  reading(c, value, unit, pad, bottom - vh, r.w - 2 * pad, hero);
+  const lv_font_t *font = numeric ? shared_reading_font(e, r, pad, value, unit, hero) : reading_font(value, unit, r.w - 2 * pad, hero);
+  reading(c, value, unit, pad, bottom - line(font), r.w - 2 * pad, hero, font);
   if (bar) level(c, pad, bottom + P(10), r.w - 2 * pad, P(12), t.ring / 1000.0f);
 }
 
@@ -4817,10 +4886,19 @@ inline void card_chip(lv_obj_t *c, const Tile &t, const EntityDetailState *d) {
   const Rect r = t.r;
   const bool available = d != nullptr && d->available;
   const bool numeric = available && std::isfinite(num(d->state));
+  // Home Assistant's state colour when it has one (a light's colour, a low
+  // battery, an open door), otherwise the accent while on.
+  // Every chip keeps the card colour; only the icon shows the state.
+  const uint32_t tone = state_color(t.entity, d);
   const bool lit = available && t.on;
-  if (lit) lv_obj_set_style_bg_color(c, lv_color_hex(soft()), 0);
   const int is = std::min(P(18), r.h - P(16)), px = std::min(P(10), r.h / 4);
   std::string value = !available ? std::string("—") : numeric ? onx_detail_view::compact(d->state) : t.value;
+  // A dimmable light that is on shows its brightness.
+  std::string light_pct;
+  if (available && t.entity.rfind("light.", 0) == 0 && light_state) {
+    const auto ls = light_state(t.entity);
+    if (ls.is_on && ls.supports_brightness() && ls.brightness_pct > 0) { value = std::to_string(int(ls.brightness_pct)); light_pct = "%"; }
+  }
   if (value.empty()) value = t.context.empty() ? "—" : t.context;
   // A long reading falls back to the tile's short state (grid_badge), then to
   // whole numbers.
@@ -4830,13 +4908,13 @@ inline void card_chip(lv_obj_t *c, const Tile &t, const EntityDetailState *d) {
   // A text state that does not fit: the icon alone, centred (the accent still
   // marks "on"); the detail has the words.
   if (!numeric && available && text_width(value, fonts.body) > room) {
-    icon(c, t.entity, r.w / 2, r.h / 2, is, lit ? accent() : SOFT_TEXT());
+    icon(c, t.entity, r.w / 2, r.h / 2, is, tone ? tone : lit ? accent() : SOFT_TEXT());
     return;
   }
-  icon(c, t.entity, px + is / 2, r.h / 2, is, lit ? accent() : available ? SOFT_TEXT() : MUTED());
+  icon(c, t.entity, px + is / 2, r.h / 2, is, tone ? tone : lit ? accent() : available ? SOFT_TEXT() : MUTED());
   // The reading comes first: the unit goes when both do not fit.
   const int x = px + is + P(6), w = r.w - x - px;
-  std::string unit = numeric ? d->unit : "";
+  std::string unit = numeric ? d->unit : light_pct;
   int uw = unit.empty() ? 0 : text_width(unit, fonts.small) + P(2);
   if (text_width(value, fonts.body) + 1 + uw > w) { unit.clear(); uw = 0; }
   const int vw = std::min(text_width(value, fonts.body) + 1, w - uw);
@@ -4847,7 +4925,7 @@ inline void card_chip(lv_obj_t *c, const Tile &t, const EntityDetailState *d) {
     nx = x + w - vw - uw;
   }
   const int vy = (r.h - line(fonts.body)) / 2;
-  text(c, value, fonts.body, lit ? accent() : TEXT(), nx, vy, vw);
+  text(c, value, fonts.body, TEXT(), nx, vy, vw);
   if (uw) text(c, unit, fonts.small, MUTED(), nx + vw + P(2), vy + line(fonts.body) - line(fonts.small) - P(1), uw);
 }
 inline void card_settings(lv_obj_t *c, const Tile &t) {
@@ -5365,6 +5443,9 @@ inline std::vector<std::string> built_tile_sigs;
 inline std::string main_page_key;
 inline void build_main_cards(const std::vector<Tile> &tiles) {
   card_patches.clear();
+  page_cards.clear();
+  for (const Tile &t : tiles)
+    if (!t.chip && !t.compact && !t.key && !t.entity.empty()) page_cards.emplace_back(t.entity, t.r);
   // One cover or camera snapshot downloads at a time: prefer a playing media
   // card, then a camera card, then an idle media card. Swiping pages does not
   // clear the choice, so drop one that is not a card on this page.

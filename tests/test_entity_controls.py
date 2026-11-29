@@ -8,11 +8,11 @@ import unittest
 class EntityControls(unittest.TestCase):
     def test_native_handlers(self):
         root = Path(__file__).resolve().parents[1]
-        cache = (root / 'custom_logic_entity_sub.h').read_text()
+        cache = (root / 'src' / 'custom_logic_entity_sub.h').read_text()
         cache = cache[cache.index('struct EntityDetailState {'):cache.index('class DeviceSlotStateUpdater')]
-        handlers = '\n'.join(line for line in (root / 'onx_entity_controls.h').read_text().splitlines()
+        handlers = '\n'.join(line for line in (root / 'src' / 'onx_entity_controls.h').read_text().splitlines()
                              if not line.startswith(('#include', '#pragma')))
-        presentation = '\n'.join(line for line in (root / 'onx_detail_view.h').read_text().splitlines()
+        presentation = '\n'.join(line for line in (root / 'src' / 'onx_detail_view.h').read_text().splitlines()
                                  if not line.startswith(('#include', '#pragma')))
         harness = r'''
 #include "onx_control_state.h"
@@ -284,7 +284,7 @@ int main() {
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory)
             (path / 'test.cpp').write_text(harness)
-            subprocess.run(['c++', '-std=c++17', '-I' + str(root), str(path / 'test.cpp'),
+            subprocess.run(['c++', '-std=c++17', '-I' + str(root / 'src'), str(path / 'test.cpp'),
                             '-o', str(path / 'test')], check=True)
             subprocess.run([str(path / 'test')], check=True)
 

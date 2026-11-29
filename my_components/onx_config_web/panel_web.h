@@ -1094,12 +1094,20 @@ static const char PANEL_JS[] = R"ONXPANEL(
   const clock=t=>{const d=new Date(t*1000),twelve=String(settings?.hour_format)==='12',h=twelve?(d.getHours()%12||12):d.getHours(),m=String(d.getMinutes()).padStart(2,'0');
    return String(h).padStart(2,'0')+':'+m+(twelve&&String(settings?.show_ampm??settings?.ampm)!=='false'&&settings?.show_ampm!==false&&settings?.show_ampm!==0&&settings?.show_ampm!=='0'?(d.getHours()<12?' AM':' PM'):'')};
   // A large reading with a smaller unit on its baseline.
-  const reading=(value,unit,x,y,w,hero=true)=>{
+  // As onx_panel_detail::reading_font / reading / shared_reading_font.
+  const readingFont=(value,unit,w,hero=true)=>{const u=!unit?'':(unit==='%'||unit==='°'?unit:' '+unit),uw=u?P(2)+width(u,F.title):0;
+   return hero&&heroSafe(value)&&width(value,F.hero)+uw<=w?F.hero:width(value,F.big)+uw<=w?F.big:F.title};
+  const reading=(value,unit,x,y,w,hero=true,font=null)=>{
    const u=!unit?'':(unit==='%'||unit==='°'?unit:' '+unit),uw=u?width(u,F.title):0;
-   const f=hero&&heroSafe(value)&&width(value,F.hero)+uw<=w?F.hero:width(value,F.big)+uw<=w?F.big:F.title;
+   const f=font||readingFont(value,unit,w,hero);
    const vw=Math.min(width(value,f),w-uw);text(value,f,TEXT,x,y,vw+1);
    if(u)text(u,F.title,SOFT,x+vw+P(2),y+f.base-F.title.base,w-vw-P(2));return f.lh;
   };
+  let pageTiles=null;
+  const sharedFont=(t,pad,value,unit,hero)=>{let f=readingFont(value,unit,t.r.w-2*pad,hero);
+   const o=(pageTiles||[]).find(o=>!o.chip&&!o.compact&&!o.key&&o.entity&&o.entity!==t.entity&&o.r.x!==t.r.x&&o.r.y===t.r.y&&o.r.h===t.r.h);
+   const d=o&&o.d||{};if(o&&d.available!==false&&d.state!==undefined&&d.state!==''&&isFinite(Number(d.state))){const g=readingFont(compact(d.state),d.unit||'',o.r.w-2*pad,hero);if(g.lh<f.lh)f=g}
+   return f};
   // History charts (draw_chart): a line with optional fill, or 24 columns.
   const chart=(points,now,range,x,y,w,h,color,fill,bars=false)=>{
    if(!points||points.length<2||w<P(24)||h<P(12))return null;
@@ -1740,9 +1748,9 @@ static const char PANEL_JS[] = R"ONXPANEL(
    }
    if(available&&!runnable){const big=bottom-vy>=F.hero.lh+F.small.lh+P(120)&&numeric&&heroSafe(value),vh=big?F.hero.lh:F.big.lh,sy=vy+vh,gy=sy+F.small.lh+P(8);
     if(hst.points.length>=2&&bottom-gy>=P(44)){const delta=hst.points.at(-1).value-hst.points[0].value,ch=chart(hst.points,hst.now,hst.range,r.x+pad,r.y+gy,r.w-2*pad,bottom-gy,ACCENT,true);
-     if(ch){reading(value,unit,r.x+pad,r.y+vy,r.w-2*pad,big);text(rangeLabel(hst.range)+'  ·  min '+fmt(ch.lo,1)+'  ·  max '+fmt(ch.hi,1),F.small,MUTED,r.x+pad,r.y+sy,r.w-2*pad);
-      if(Math.abs(delta)>=0.05)text((delta>0?'+':'-')+fmt(Math.abs(delta),1),F.small,ACCENT,r.x+pad,r.y+sy,r.w-2*pad,'right');if(bar)level(r.x+pad,r.y+bottom+P(10),r.w-2*pad,P(12),t.ring/1000);return}}}
-   const hero=bottom-vy>=F.hero.lh&&numeric&&heroSafe(value),vh=hero?F.hero.lh:F.big.lh;reading(value,unit,r.x+pad,r.y+bottom-vh,r.w-2*pad,hero);
+     if(ch){reading(value,unit,r.x+pad,r.y+vy,r.w-2*pad,big);const stats=rangeLabel(hst.range)+'  ·  min '+fmt(ch.lo,1)+'  ·  max '+fmt(ch.hi,1),change=(delta>0?'+':'-')+fmt(Math.abs(delta),1);text(stats,F.small,MUTED,r.x+pad,r.y+sy,r.w-2*pad);
+      if(Math.abs(delta)>=0.05&&width(stats,F.small)+P(12)+width(change,F.small)<=r.w-2*pad)text((delta>0?'+':'-')+fmt(Math.abs(delta),1),F.small,ACCENT,r.x+pad,r.y+sy,r.w-2*pad,'right');if(bar)level(r.x+pad,r.y+bottom+P(10),r.w-2*pad,P(12),t.ring/1000);return}}}
+   const hero=bottom-vy>=F.hero.lh&&numeric&&heroSafe(value),font=numeric?sharedFont(t,pad,value,unit,hero):readingFont(value,unit,r.w-2*pad,hero);reading(value,unit,r.x+pad,r.y+bottom-font.lh,r.w-2*pad,hero,font);
    if(bar)level(r.x+pad,r.y+bottom+P(10),r.w-2*pad,P(12),t.ring/1000);
   };
   // As row_control: a toggle or run button replaces a compact row's reading.
@@ -1757,18 +1765,19 @@ static const char PANEL_JS[] = R"ONXPANEL(
   };
   // As card_chip.
   const cardChip=(t,d)=>{
-   const r=t.r,available=d.available!==false&&!!t.v,numeric=available&&isFinite(num(d.state)),lit=available&&t.on;
+   const tone=d.available!==false&&t.v&&t.v.state_color||'',r=t.r,available=d.available!==false&&!!t.v,numeric=available&&isFinite(num(d.state)),lit=available&&t.on;
    const is=Math.min(P(18),r.h-P(16)),px=Math.min(P(10),Math.trunc(r.h/4));
    let value=!available?'—':numeric?compact(d.state):t.value;if(!value)value=t.context||'—';
+   let lightPct='';if(available&&t.entity.startsWith('light.')&&d.light_on&&d.dimmable&&Number(d.brightness)>0){value=String(Math.trunc(Number(d.brightness)));lightPct='%'}
    const room=r.w-2*px-is-P(6),badge=available?gridBadge(t.entity,d,t.on):'';
    if(available&&!numeric&&badge&&width(value,F.body)>room)value=badge;
    if(numeric&&width(value,F.body)>room)value=compact(String(Math.round(num(d.state))));
-   if(!numeric&&available&&width(value,F.body)>room){icon(t.entity,r.x+r.w/2,r.y+r.h/2,is,lit?ACCENT:SOFT);return}
-   icon(t.entity,r.x+px+is/2,r.y+r.h/2,is,lit?ACCENT:available?SOFT:MUTED);
-   const x=px+is+P(6),w=r.w-x-px;let unit=numeric?d.unit||'':'',uw=unit?width(unit,F.small)+P(2):0;if(width(value,F.body)+1+uw>w){unit='';uw=0}const vw=Math.min(width(value,F.body)+1,w-uw);
+   if(!numeric&&available&&width(value,F.body)>room){icon(t.entity,r.x+r.w/2,r.y+r.h/2,is,tone||(lit?ACCENT:SOFT));return}
+   icon(t.entity,r.x+px+is/2,r.y+r.h/2,is,tone||(lit?ACCENT:available?SOFT:MUTED));
+   const x=px+is+P(6),w=r.w-x-px;let unit=numeric?d.unit||'':lightPct,uw=unit?width(unit,F.small)+P(2):0;if(width(value,F.body)+1+uw>w){unit='';uw=0}const vw=Math.min(width(value,F.body)+1,w-uw);
    let nx=x;
    if(w-vw-uw>=P(72)){text(t.name,F.small,MUTED,r.x+x,r.y+(r.h-F.small.lh)/2,w-vw-uw-P(8));nx=x+w-vw-uw}
-   const vy=(r.h-F.body.lh)/2;text(value,F.body,lit?ACCENT:TEXT,r.x+nx,r.y+vy,vw);
+   const vy=(r.h-F.body.lh)/2;text(value,F.body,TEXT,r.x+nx,r.y+vy,vw);
    if(uw)text(unit,F.small,MUTED,r.x+nx+vw+P(2),r.y+vy+F.body.lh-F.small.lh-P(1),uw);
   };
   const cardRow=(t,d,v)=>{
@@ -1850,6 +1859,7 @@ static const char PANEL_JS[] = R"ONXPANEL(
     const st=d.state,on=d.available!==false&&(['on','playing','open','opening','active','cleaning','returning','recording','streaming','unlocked','unlocking','jammed'].includes(st)||(e.startsWith('alarm_control_panel.')&&st&&st!=='disarmed')||(e.startsWith('climate.')&&st&&st!=='off'));
     return {entity:e,name,value:lines[1]?.text||'',context,ring:c?.value_ring??-1,on,r,compact:p.layout==='control_sensors'&&i>0,key:grid,v,d,art:artUrl(positionArt(p,i)),
      ...(stacked?(at=>({compact:at?.type==='compact',chip:at?.type==='chips',slot:true}))(rowAt(p,i)):{})}});
+   pageTiles=tiles;
    if(tiles.length){const cb=tiles[0].r.y;  // As refresh_carousel_clock: every main page, grids included.
    if(cb>=F.clock.lh)text(clock(now),F.clock,TEXT,P(16),(cb-F.clock.lh)/2,W/4)}
    // Status icons (Wi-Fi, Home Assistant) and the bell.
@@ -1860,7 +1870,7 @@ static const char PANEL_JS[] = R"ONXPANEL(
     if(t.r.w<=0||t.r.h<=0){currentArt='';return}  // An empty stack chip.
     const rad=t.chip?t.r.h/2:t.compact?P(14):P(18);
     if(t.slot&&!t.entity){if(!t.chip||!editing)box(t.r.x,t.r.y,t.r.w,t.r.h,mix(CARD,BG,45),rad,{'data-panel-item':i});currentArt='';return}
-    box(t.r.x,t.r.y,t.r.w,t.r.h,t.chip&&t.on&&t.d.available!==false?TINT:CARD,rad,{'data-panel-item':t.entity});
+    box(t.r.x,t.r.y,t.r.w,t.r.h,CARD,rad,{'data-panel-item':t.entity});
     if(t.chip){cardChip(t,t.d);currentArt='';return}
     if(!t.entity){currentArt='';return}
     const ready=!!t.v&&t.d.available!==false;

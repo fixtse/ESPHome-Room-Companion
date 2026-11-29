@@ -37,7 +37,7 @@ int main(){
         with tempfile.TemporaryDirectory() as directory:
             path=Path(directory)
             (path/'test.cpp').write_text(code)
-            subprocess.run(['c++','-std=c++17','-I'+str(root),str(path/'test.cpp'),'-o',str(path/'test')],check=True)
+            subprocess.run(['c++','-std=c++17','-I' + str(root / 'src'),str(path/'test.cpp'),'-o',str(path/'test')],check=True)
             subprocess.run([str(path/'test')],check=True)
 
 if __name__=='__main__': unittest.main()

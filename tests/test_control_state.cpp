@@ -1,4 +1,4 @@
-#include "../onx_control_state.h"
+#include "../src/onx_control_state.h"
 #include <cassert>
 #include <limits>
 using namespace onx_control;

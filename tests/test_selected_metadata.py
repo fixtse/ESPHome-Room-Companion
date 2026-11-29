@@ -1,7 +1,7 @@
 """Exercise the production selected-metadata reducer, including stale removal."""
 import pathlib,subprocess,tempfile
 root=pathlib.Path(__file__).resolve().parents[1]
-source=(root/'onx_entity_config.h').read_text()
+source=(root / 'src' / 'onx_entity_config.h').read_text()
 start=source.index('inline bool save_selected_metadata(');end=source.index('\n}  // namespace onx_entity_config',start)
 code=r'''
 #include <array>
@@ -57,6 +57,6 @@ int main(){
 '''.replace('REDUCER',source[start:end])
 with tempfile.TemporaryDirectory() as directory:
  p=pathlib.Path(directory);(p/'test.cpp').write_text(code)
- subprocess.run(['c++','-std=c++17','-I'+str(root),str(p/'test.cpp'),'-o',str(p/'test')],check=True)
+ subprocess.run(['c++','-std=c++17','-I' + str(root / 'src'),str(p/'test.cpp'),'-o',str(p/'test')],check=True)
  subprocess.run([str(p/'test')],check=True)
 print('Only selected IDs and metadata are retained; deselected items are removed')

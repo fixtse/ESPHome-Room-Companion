@@ -1,4 +1,4 @@
-#include "../onx_cover_presets.h"
+#include "../src/onx_cover_presets.h"
 #include <cassert>
 int main() {
  using namespace onx_cover_presets;

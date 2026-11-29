@@ -1,5 +1,5 @@
-#include "../onx_icon_state.h"
-#include "../onx_recovery_state.h"
+#include "../src/onx_icon_state.h"
+#include "../src/onx_recovery_state.h"
 #include <cassert>
 int main() {
   assert(onx_icon_state::weather_icon("partlycloudy")=="mdi:weather-partly-cloudy");

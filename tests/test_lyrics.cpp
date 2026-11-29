@@ -1,4 +1,4 @@
-#include "../onx_lyrics.h"
+#include "../src/onx_lyrics.h"
 #include <cassert>
 int main() {
   using namespace onx_lyrics;

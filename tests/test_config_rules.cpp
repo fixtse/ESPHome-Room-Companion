@@ -1,4 +1,4 @@
-#include "../onx_config_rules.h"
+#include "../src/onx_config_rules.h"
 #include <cassert>
 int main() {
   using namespace onx_config;

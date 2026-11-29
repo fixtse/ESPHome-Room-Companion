@@ -8,7 +8,7 @@ import unittest
 class Recovery(unittest.TestCase):
     def test_recovery_reads_are_bounded_and_never_append_subscriptions(self):
         root = Path(__file__).resolve().parents[1]
-        source = (root / 'custom_logic_entity_sub.h').read_text()
+        source = (root / 'src' / 'custom_logic_entity_sub.h').read_text()
         source = source[source.index('// Recovery reads use existing callbacks'):source.index('inline void subscribe_standby_weather_field')]
         harness = r'''
 #include "onx_recovery_state.h"
@@ -85,7 +85,7 @@ int main(){
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory)
             (path / 'test.cpp').write_text(harness)
-            subprocess.run(['c++', '-std=c++17', '-I' + str(root), str(path / 'test.cpp'),
+            subprocess.run(['c++', '-std=c++17', '-I' + str(root / 'src'), str(path / 'test.cpp'),
                             '-o', str(path / 'test')], check=True)
             subprocess.run([str(path / 'test')], check=True)
 

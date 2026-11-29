@@ -1,4 +1,4 @@
-#include "../onx_notification.h"
+#include "../src/onx_notification.h"
 #include <cassert>
 int main() {
   onx_notification::Center center;

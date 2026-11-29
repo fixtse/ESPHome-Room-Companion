@@ -1,4 +1,4 @@
-#include "../onx_sensor_view.h"
+#include "../src/onx_sensor_view.h"
 #include <cassert>
 #include <cstdlib>
 int main() {

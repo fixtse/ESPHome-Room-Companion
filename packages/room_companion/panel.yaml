@@ -835,14 +835,14 @@ interval:
 
 esphome:
   includes:
-    - ../../onx_panel_ui.h
-    - ../../onx_ble_guard.h
-    - ../../onx_panel_layout.h
-    - ../../onx_panel_artwork.h
-    - ../../onx_grid_cache.h
-    - ../../onx_panel_detail.h
-    - ../../onx_panel_pages.h
-    - ../../onx_idle_clock.h
+    - ../../src/onx_panel_ui.h
+    - ../../src/onx_ble_guard.h
+    - ../../src/onx_panel_layout.h
+    - ../../src/onx_panel_artwork.h
+    - ../../src/onx_grid_cache.h
+    - ../../src/onx_panel_detail.h
+    - ../../src/onx_panel_pages.h
+    - ../../src/onx_idle_clock.h
   on_boot:
     # Orientation (Device settings → Display orientation; no accelerometer):
     # before the SPI display (HARDWARE), touchscreen and LVGL read the

@@ -1,6 +1,6 @@
 #include <cassert>
 #include <cstring>
-#include "../onx_panel_layout.h"
+#include "../src/onx_panel_layout.h"
 using namespace onx_panel_layout;
 int main() {
   // USB and grid may be backed by nonconsecutive slots, in any page order.

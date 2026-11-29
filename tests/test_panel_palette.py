@@ -7,7 +7,7 @@ import unittest
 class PanelPalette(unittest.TestCase):
     def test_page_colours_survive_background_changes(self):
         root=Path(__file__).resolve().parents[1]
-        source=(root/'onx_render.h').read_text()
+        source=(root / 'src' / 'onx_render.h').read_text()
         mapper=source[source.index('struct PalettePair'):source.index('inline uint32_t panel_property_color')]
         harness='''#include "onx_display_settings.h"
 #include <array>
@@ -40,7 +40,7 @@ int main(){
         with tempfile.TemporaryDirectory() as directory:
             cpp=Path(directory)/'palette.cpp';binary=Path(directory)/'palette'
             cpp.write_text(harness)
-            subprocess.run(['c++','-std=c++17','-I'+str(root),str(cpp),'-o',str(binary)],check=True)
+            subprocess.run(['c++','-std=c++17','-I' + str(root / 'src'),str(cpp),'-o',str(binary)],check=True)
             subprocess.run([str(binary)],check=True)
 
 if __name__=='__main__':unittest.main()

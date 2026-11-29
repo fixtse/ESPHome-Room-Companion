@@ -4,7 +4,7 @@
 # a banner announces new ones, and each can be opened and dismissed.
 esphome:
   includes:
-    - ../../../onx_notification_ui.h
+    - ../../../src/onx_notification_ui.h
   on_boot:
     # After the base boot handler (-100) has built its pages.
     - priority: -200

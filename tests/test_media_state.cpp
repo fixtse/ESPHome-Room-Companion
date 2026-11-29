@@ -1,4 +1,4 @@
-#include "../onx_media_state.h"
+#include "../src/onx_media_state.h"
 #include <cassert>
 int main() {
   assert(!onx_playlist::medium_press(799));

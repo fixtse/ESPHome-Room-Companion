@@ -8,7 +8,7 @@ import unittest
 class CredentialCleanup(unittest.TestCase):
     def test_only_the_legacy_credential_is_erased(self):
         root = Path(__file__).resolve().parents[1]
-        source = (root / 'custom_logic.h').read_text()
+        source = (root / 'src' / 'custom_logic.h').read_text()
         start = source.index('inline void erase_legacy_ha_token()')
         cleanup = source[start:source.index('\n}', start) + 2]
         code = r'''

@@ -15,5 +15,5 @@ FetchContent_MakeAvailable(esphome_lvgl_emulator)
 set(REPO ${CMAKE_CURRENT_SOURCE_DIR}/..)
 add_lvgl_emulator_app(rc-emulator
   SOURCES app.cpp ${REPO}/my_components/onx_storage/onx_storage.cpp
-  INCLUDE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/stubs ${REPO}
+  INCLUDE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}/stubs ${REPO} ${REPO}/src
   DEFINITIONS USE_ROOM_COMPANION=1)

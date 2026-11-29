@@ -1,17 +1,69 @@
-# ESPHome Room Companion by fixtSE
+# ESPHome Room Companion
 
-**The Home Assistant controls you reach for every day, right where you use them.**
+<p align="center">
+  <img src="docs/images/hero.png" alt="Room Companion on a 3.5-inch panel: living room light and heating, a colour light screen and synced lyrics">
+</p>
 
-Turn a rectangular OpenNextion touchscreen into a dedicated control panel for a
-room. Dim the lights from your bedside, start a playlist in the kitchen, talk to
-Home Assistant Assist, or see who’s at the door without reaching for your phone.
-Ask Assist to *“show the thermostat”*, *“show the kitchen page”* or *“switch to
-the evening preset”* and the panel you spoke to does it.
-Choose the controls you want on screen and arrange them around your routine.
+<p align="center">
+  <b>The Home Assistant controls you reach for every day, right where you use them.</b><br>
+  Open-source ESPHome firmware that turns an OpenNextion ESP32 touchscreen into a polished control panel for any room.
+</p>
+
+<p align="center">
+  <a href="#get-started"><b>Get started</b></a> ·
+  <a href="#key-features">Features</a> ·
+  <a href="docs/web-configuration.md">User guide</a> ·
+  <a href="https://github.com/fixtse/esp-ota/releases">Firmware releases</a> ·
+  <a href="docs/room-companion/assist-show-entity.md">Voice control</a> ·
+  <a href="#find-your-guide">All guides</a> ·
+  <a href="https://github.com/fixtse/ha-room-companion">Home Assistant integration</a>
+</p>
+
+Dim the lights from your bedside, start a playlist in the kitchen, check who's
+at the door or talk to Home Assistant Assist, all without reaching for your
+phone. Say *"show the thermostat"* or *"switch to the evening preset"* and the
+panel you spoke to does it.
+
+- **Looks like a product, not a project.** Polished full-screen controls for
+  more than 20 entity types, with animated cards, history graphs, artwork and
+  synced lyrics.
+- **Set up from your browser.** Arrange pages with a drag-and-drop editor and a
+  live preview of your panel. No YAML or reflashing to change a layout.
+- **Local first.** It runs on ESPHome and talks straight to Home Assistant,
+  with no cloud account. Wake word and sound sensing run on the device.
+- **Grows with your home.** Voice Assist, cameras, a streamed dashboard, an
+  Immich photo frame, notifications from your phone and named presets for
+  every routine.
 
 Made by [fixtSE](https://fixtse.com/).
 
-[Key features](#key-features) · [Get started](#get-started) · [User guide](docs/web-configuration.md) · [Firmware releases](https://github.com/fixtse/esp-ota/releases) · [Voice control](docs/room-companion/assist-show-entity.md) · [All guides](#find-your-guide) · [Home Assistant integration](https://github.com/fixtse/ha-room-companion)
+## See it in action
+
+![Five page layouts: split, large + 3, action grid, card + chips, and cameras with vacuums](docs/images/pages.png)
+
+![Full-screen controls for climate, colour lights, weather, blinds, history graphs, timers, vacuums and the alarm keypad](docs/images/controls.png)
+
+![A front-door camera snapshot and live view, a live vacuum map and room-by-room cleaning](docs/images/camera-vacuum.png)
+
+![The same app in landscape: split page, synced lyrics, climate and an action grid](docs/images/landscape.png)
+
+### Configure everything from your browser
+
+Open **Visit** from the panel's Home Assistant device page. Build pages, pick
+layouts and see the result on a live copy of your screen before you save.
+
+![The web configurator's page editor with the live panel preview](docs/images/web-editor.png)
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/web-idle.png" alt="Idle screen settings: clock, streamed page or ImmichFrame photos"></td>
+<td width="50%"><img src="docs/images/web-settings.png" alt="Device settings: brightness, orientation, swipe sensitivity and panel themes"></td>
+</tr>
+<tr>
+<td><b>Idle screen.</b> A clock with weather and readings, a streamed dashboard, or your Immich photos.</td>
+<td><b>Device settings.</b> Brightness, orientation, swipe sensitivity, themes and accent colour.</td>
+</tr>
+</table>
 
 ## Key features
 
@@ -236,6 +288,8 @@ the [fixtSE ImmichFrame fork](https://github.com/fixtse/ImmichFrame):
 Both models run the same Room Companion app. Pick the firmware that matches
 the model number on your panel.
 
+<p align="center"><img src="docs/images/sizes.png" width="560" alt="The same page on the 2.8-inch and 3.5-inch panels"></p>
+
 | OpenNextion model | Touchscreen | ESPHome firmware |
 | --- | --- | --- |
 | **ONX2432G028** | 2.8 inches · 240 × 320 | [ONX2432G028.yaml](ONX2432G028.yaml) · [Wake-word variant](ONX2432G028.wake-word.yaml) · [Lite (no mic/speaker)](ONX2432G028.lite.yaml) |
@@ -290,6 +344,10 @@ See [AGENTS.md](AGENTS.md) for the devserv workflow. In the pinned ESPHome
 development container, run `bash scripts/validate-room-companion.sh` to
 validate both models, their wake-word variants, and the extension example. Add
 `--compile` to build the same matrix.
+
+The README images in `docs/images/` come from the emulator and a headless
+capture of the configuration page: run `emulator/promo.sh docs/images` on
+devserv (scenario `emulator/scenarios/showcase.json`).
 
 ## License
 

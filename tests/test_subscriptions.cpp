@@ -78,7 +78,7 @@ struct APIServer {
 }  // namespace api
 }  // namespace esphome
 
-#include "../onx_subscriptions.h"
+#include "../src/onx_subscriptions.h"
 
 using onx_subs::Kind;
 using onx_subs::owner;

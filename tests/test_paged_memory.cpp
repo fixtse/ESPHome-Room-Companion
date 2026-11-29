@@ -1,8 +1,8 @@
-#include "../onx_gesture.h"
-#include "../onx_icon_state.h"
-#include "../onx_memory.h"
-#include "../onx_playlist.h"
-#include "../onx_sensor_view.h"
+#include "../src/onx_gesture.h"
+#include "../src/onx_icon_state.h"
+#include "../src/onx_memory.h"
+#include "../src/onx_playlist.h"
+#include "../src/onx_sensor_view.h"
 #include <cassert>
 #include <cstdio>
 #include <cstring>

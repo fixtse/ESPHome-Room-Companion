@@ -8,7 +8,7 @@ import unittest
 class TimerUI(unittest.TestCase):
     def test_timer_lifecycle_and_widgets(self):
         root = Path(__file__).resolve().parents[1]
-        source = (root / 'onx_panel_detail.h').read_text()
+        source = (root / 'src' / 'onx_panel_detail.h').read_text()
         state = source[source.index('struct LocalTimer {'):source.index('inline std::function<void(const std::string &)> stop_local_timer;')]
         item = source[source.index('struct TimerItem {'):source.index('inline TimerItem entity_timer(')]
         local = source[source.index('inline std::vector<TimerItem> local_items()'):source.index('// Every timer the panel knows about:')]
@@ -64,5 +64,5 @@ int main(){
             cpp = Path(directory) / 'timer.cpp'
             exe = Path(directory) / 'timer'
             cpp.write_text(code)
-            subprocess.run(['c++', '-std=c++17', '-I', str(root), str(cpp), '-o', str(exe)], check=True)
+            subprocess.run(['c++', '-std=c++17', '-I', str(root / 'src'), str(cpp), '-o', str(exe)], check=True)
             subprocess.run([str(exe)], check=True)

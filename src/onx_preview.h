@@ -76,6 +76,10 @@ inline void build(JsonObject root, const std::string &query_entity, const Contex
     #ifdef USE_ROOM_COMPANION
     // The action-grid tile's state line, so the editor preview matches the panel.
     slot["grid_badge"] = onx_panel_pages::grid_badge(entity, onx_panel_pages::item(entity, false), custom_logic_entity_sub::entity_detail(entity));
+    // Home Assistant's state colour (chips), "" when it has none.
+    if (const uint32_t tone = onx_panel_detail::state_color(entity, custom_logic_entity_sub::entity_detail(entity))) {
+      char hex[8]; std::snprintf(hex, sizeof(hex), "#%06X", unsigned(tone & 0xFFFFFF)); slot["state_color"] = hex;
+    }
     #endif
     // History for every entry with a graph (sensors, smart-plug switches).
     if(view.layout=="graph" || (onx_sensor_view::index(entity)>=0 && onx_sensor_view::configs[onx_sensor_view::index(entity)].graph)) {

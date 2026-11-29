@@ -1,4 +1,4 @@
-#include "../onx_display_settings.h"
+#include "../src/onx_display_settings.h"
 #include <cassert>
 #include <utility>
 int main() {

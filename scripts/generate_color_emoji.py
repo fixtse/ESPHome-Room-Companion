@@ -29,5 +29,5 @@ lines = ['// Emoji sequences from Noto Color Emoji (SIL OFL 1.1), sorted by UTF-
          '// Pixels are downloaded on demand (onx_emoji.h); only the lookup table is in flash.',
          '#pragma once', 'namespace onx_emoji {',
          'inline const char *const SEQUENCES[] = {' + ',\n'.join(map(literal, entries)) + '};', '}']
-Path('onx_emoji_table.h').write_text('\n'.join(lines) + '\n')
+Path('src/onx_emoji_table.h').write_text('\n'.join(lines) + '\n')
 print(f'{len(entries)} sequences')

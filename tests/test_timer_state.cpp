@@ -1,4 +1,4 @@
-#include "../onx_timer_state.h"
+#include "../src/onx_timer_state.h"
 #include <cassert>
 
 int main() {

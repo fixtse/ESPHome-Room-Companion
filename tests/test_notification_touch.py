@@ -8,7 +8,7 @@ import unittest
 class NotificationTouch(unittest.TestCase):
     def test_header_passthrough(self):
         root = Path(__file__).resolve().parents[1]
-        source = (root / 'onx_notification_ui.h').read_text()
+        source = (root / 'src' / 'onx_notification_ui.h').read_text()
         hits = source[source.index('inline bool bell_hit('):source.index('// Called by the panel\'s UI tick: the bell belongs')]
         code = r'''
 #include <cassert>
@@ -47,5 +47,5 @@ int main(){
             cpp = Path(directory) / 'touch.cpp'
             exe = Path(directory) / 'touch'
             cpp.write_text(code)
-            subprocess.run(['c++', '-std=c++17', '-I', str(root), '-I', str(root / 'tests/touch_stubs'), str(cpp), '-o', str(exe)], check=True)
+            subprocess.run(['c++', '-std=c++17', '-I', str(root / 'src'), '-I', str(root / 'tests/touch_stubs'), str(cpp), '-o', str(exe)], check=True)
             subprocess.run([str(exe)], check=True)

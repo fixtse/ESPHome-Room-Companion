@@ -1,4 +1,4 @@
-// Host tests for onx_glyphs.h: c++ -std=c++17 -Itests/glyph_stubs -I. tests/test_glyphs.cpp
+// Host tests for onx_glyphs.h: c++ -std=c++17 -Itests/glyph_stubs -I. -Isrc tests/test_glyphs.cpp
 #include "onx_glyphs.h"
 #include <cassert>
 #include <cstdio>

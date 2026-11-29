@@ -5,7 +5,8 @@ The software base is an earlier fixtSE OpenNextion ESPHome project (credited in
 `6a710e2ce0258e3ced31da3177e00ed5f0b260e3`. Its Git history, headers, components
 and shared application packages are preserved. This repository builds only the
 3.5" (ONX3248G035) and 2.8" (ONX2432G028) panels. Rectangular firmware lives in `packages/room_companion/` and
-`my_components/room_companion/`; both model roots merge one `application.yaml`.
+`my_components/room_companion/`; both model roots merge one `application.yaml`. The shared C++ headers the YAML
+`includes:` (panel UI, state and entity logic, `onx_*.h`, `custom_logic*.h`) live in `src/`.
 
 ## Layers
 

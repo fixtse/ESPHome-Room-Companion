@@ -1,4 +1,4 @@
-#include "../onx_emoji.h"
+#include "../src/onx_emoji.h"
 #include <cassert>
 #include <cstring>
 static uint8_t *master(uint8_t b, uint8_t g, uint8_t r) {
