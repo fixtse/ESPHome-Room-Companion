@@ -29,6 +29,85 @@ number:
     optimistic: true
     entity_category: config
 
+# For Home Assistant (the Room Companion integration's "<panel> timers" sensor
+# and dashboard card): this panel's own Assist timers in the timer feed format
+# (sensor.<device>_timer_feed, as voice satellites publish), the timer.* and
+# timer sensors registered on the panel (comma-separated entity IDs), and the
+# alarm's Stop button (button.<device>_stop_timer_alarm). Published on change.
+text_sensor:
+  - platform: template
+    id: panel_timer_feed
+    name: Timer feed
+    icon: mdi:timer-outline
+    update_interval: never
+  - platform: template
+    id: panel_timer_entities
+    name: Timer entities
+    icon: mdi:timer-cog-outline
+    entity_category: diagnostic
+    update_interval: never
+
+button:
+  - platform: template
+    id: panel_timer_stop_alarm
+    name: Stop timer alarm
+    icon: mdi:alarm-off
+    on_press:
+      - script.execute: timer_stop
+
+interval:
+  - interval: 1s
+    then:
+      - lambda: |-
+          const auto items = onx_panel_detail::local_items();
+          // Only a change of timers, states or end times is published; a
+          // running timer's end time stays put while its countdown runs.
+          const uint32_t now_s = millis() / 1000;
+          std::string shape;
+          for (const auto &t : items)
+            shape += t.key + '|' + t.state + '|' + std::to_string(int(t.total)) + '|' +
+                std::to_string(t.state == "active" ? int(now_s + t.left) / 5 : int(t.left)) + ';';
+          static std::string last_shape = "-";
+          if (shape != last_shape) {
+            last_shape = shape;
+            size_t listed = std::min<size_t>(items.size(), 8);
+            bool names = true;
+            auto snapshot = [&]() {
+              JsonDocument doc;
+              {
+                JsonObject root = doc.to<JsonObject>();
+                root["count"] = items.size();
+                auto timers = root["timers"].to<JsonArray>();
+                for (size_t i = 0; i < listed; ++i) {
+                  auto item = timers.add<JsonObject>();
+                  item["name"] = names && items[i].name != "Timer" ? items[i].name : std::string();
+                  item["state"] = items[i].state;
+                  item["duration"] = uint32_t(std::max(0.0, items[i].total));
+                  item["remaining"] = uint32_t(std::lround(std::max(0.0, items[i].left)));
+                }
+              }
+              std::string out;
+              serializeJson(doc, out);
+              return out;
+            };
+            std::string value = snapshot();
+            if (value.size() > 255) { names = false; value = snapshot(); }
+            while (value.size() > 255 && listed > 0) { --listed; value = snapshot(); }
+            id(panel_timer_feed).publish_state(value);
+          }
+          // Registered timer entities, without the integration's own feeds.
+          std::string csv;
+          if (onx_panel_detail::timer_entities) {
+            for (const auto &e : onx_panel_detail::timer_entities()) {
+              bool feed = false;
+              for (const auto &ct : custom_logic_entity_sub::companion_timers) feed = feed || ct.entity_id == e;
+              if (feed || csv.find(e) != std::string::npos || csv.size() + e.size() + 1 > 255) continue;
+              csv += (csv.empty() ? "" : ",") + e;
+            }
+          }
+          if (!id(panel_timer_entities).has_state() || id(panel_timer_entities).state != csv)
+            id(panel_timer_entities).publish_state(csv);
+
 esphome:
   on_boot:
     - priority: -100

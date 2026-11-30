@@ -140,6 +140,14 @@ Timers registered on the panel before this sync that are feeds (or the
 integration's countdown of a feed) move to the integration automatically the
 next time the page opens with Home Assistant connected and nothing unsaved.
 
+For Home Assistant dashboards the panel publishes its timers: **Timer feed**
+(`sensor.<panel>_timer_feed`, its own Assist timers in the timer feed format),
+**Timer entities** (diagnostic: the `timer.*` helpers and timer sensors
+registered on it) and a **Stop timer alarm** button. The Room Companion
+integration (0.10.0 or newer) combines them with the timer feeds in its
+`<panel> timers` sensor and the **Room Companion timers** dashboard card; see
+[Timers card](https://github.com/fixtse/ha-room-companion/blob/main/docs/timers-card.md).
+
 The same entity can appear on several pages and in the timer list. It keeps a
 single entry (one shortcut, gesture and quick-action setup) and one Home
 Assistant subscription. Only one page can use it as its leading (large/top)
