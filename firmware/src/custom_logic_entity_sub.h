@@ -1152,6 +1152,36 @@ inline void set_companion_timers(esphome::api::APIServer *api, const std::string
   }
 }
 
+// Source sensors of the integration's "Timer feeds" option (set_timer_sources),
+// listed in the configuration page's Timers section. Changing them goes through
+// room_companion.set_timer_feeds; the integration then pushes both lists again.
+static constexpr size_t COMPANION_TIMER_SOURCES = 8;
+inline std::vector<std::string> companion_timer_sources;
+inline bool companion_timer_sources_known = false;  // The integration sent them.
+inline std::string companion_timer_feeds_error;     // Last failed change, for the page.
+inline bool valid_sensor_entity(const std::string &item) {
+  if (item.size() <= 7 || item.size() > 128 || !has_prefix(item, "sensor.")) return false;
+  for (size_t k = 7; k < item.size(); ++k) {
+    const char c = item[k];
+    if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_')) return false;
+  }
+  return true;
+}
+inline void set_companion_timer_sources(const std::string &csv) {
+  std::vector<std::string> next;
+  size_t pos = 0;
+  while (pos < csv.size() && next.size() < COMPANION_TIMER_SOURCES) {
+    size_t comma = csv.find(',', pos);
+    std::string item = csv.substr(pos, comma == std::string::npos ? std::string::npos : comma - pos);
+    if (valid_sensor_entity(item) && std::find(next.begin(), next.end(), item) == next.end()) next.push_back(std::move(item));
+    if (comma == std::string::npos) break;
+    pos = comma + 1;
+  }
+  companion_timer_sources = std::move(next);
+  companion_timer_sources_known = true;
+  companion_timer_feeds_error.clear();
+}
+
 inline void flush_normal_light_feedback_window(size_t ui_slot, const std::string &entity_id) {
   if (ui_slot >= normal_light_feedback_windows.size() || normal_light_feedback_window_active(ui_slot)) {
     return;

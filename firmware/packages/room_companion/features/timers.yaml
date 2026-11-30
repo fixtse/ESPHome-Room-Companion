@@ -215,6 +215,39 @@ script:
                 state.command_pending = false;
                 ESP_LOGW("panel_timer", "Timer action failed: %s", error.c_str());
 
+  # The configuration page's Timers section adds or removes a timer feed of the
+  # Room Companion integration; it reloads and sends set_feeds/set_timer_sources.
+  - id: timer_feeds_change
+    mode: queued
+    max_runs: 4
+    parameters:
+      operation: string
+      entity: string
+    then:
+      - if:
+          condition:
+            lambda: return operation == "add";
+          then:
+            - homeassistant.action:
+                action: room_companion.set_timer_feeds
+                data:
+                  device: !lambda return App.get_name();
+                  add: !lambda return entity;
+                on_error:
+                  - lambda: |-
+                      custom_logic_entity_sub::companion_timer_feeds_error = "Home Assistant did not add the timer feed";
+                      ESP_LOGW("panel_timer", "Adding timer feed %s failed: %s", entity.c_str(), error.c_str());
+          else:
+            - homeassistant.action:
+                action: room_companion.set_timer_feeds
+                data:
+                  device: !lambda return App.get_name();
+                  remove: !lambda return entity;
+                on_error:
+                  - lambda: |-
+                      custom_logic_entity_sub::companion_timer_feeds_error = "Home Assistant did not remove the timer feed";
+                      ESP_LOGW("panel_timer", "Removing timer feed %s failed: %s", entity.c_str(), error.c_str());
+
   # Presses a voice satellite's "Stop timer alarm" button.
   - id: timer_press_button
     parameters:

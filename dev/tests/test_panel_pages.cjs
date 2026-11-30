@@ -8,6 +8,7 @@ const {chromium}=require('playwright');
   const html=fs.readFileSync('firmware/my_components/onx_config_web/config_page.h','utf8').split('R"ONXHTML(')[1].split(')ONXHTML"')[0];
   const script=fs.readFileSync('firmware/my_components/onx_config_web/panel_web.h','utf8').split('R"ONXPANEL(')[1].split(')ONXPANEL"')[0];
   const configs=[],payloads=[],dashPayloads=[],tickets=new Map(),artwork=new Map();let ticket=0;
+  const feedSources=['sensor.zero_maria_timers'],feedChanges=[];
   await page.route('http://panel.test/**',async route=>{
    const req=route.request(),url=new URL(req.url());
    if(url.pathname==='/'){await route.fulfill({contentType:'text/html',body:html});return}
@@ -18,6 +19,13 @@ const {chromium}=require('playwright');
     if(q.get('op')==='panel_state')response={status:'ready',scale:1,toolbar_side:'right'};
     if(q.get('op')==='panel_save'){const p=JSON.parse(q.get('data'));dashPayloads.push(p);response={...p,status:'ready'}}
     if(q.get('op')==='panel_pages')response={pages:configs};
+    if(q.get('op')==='timer_feeds')response={known:true,max:4,error:'',sources:feedSources};
+    if(q.get('op')==='timer_feeds_set'){
+     const entity=q.get('entity');feedChanges.push(q.get('action')+':'+entity);
+     if(q.get('action')==='add'&&!feedSources.includes(entity))feedSources.push(entity);
+     if(q.get('action')==='remove'&&feedSources.includes(entity))feedSources.splice(feedSources.indexOf(entity),1);
+     response={queued:true};
+    }
     if(q.get('op')==='panel_art_put'){
      const data=q.get('data'),id=q.get('q'),offset=Number(q.get('offset')),chunk=Buffer.from(data,'base64url');
      const pixels=offset?artwork.get(id):Buffer.alloc(id?18432:3200);
@@ -166,11 +174,26 @@ const {chromium}=require('playwright');
   // Timers can be registered without any page.
   await page.evaluate(()=>{nextPick={entity:'timer.tea',name:'Tea'}});await page.click('#add-timer');
   assert.equal(await page.evaluate(()=>lastAccept('light.x')),false);
-  assert.equal(await page.locator('#timer-list li').count(),1);
+  assert.equal(await page.locator('#timer-list [data-timer]').count(),1);
   assert.equal(await page.evaluate(()=>testSlots.find(s=>s.entity==='timer.tea').timerHidden),'1');
   assert.equal(await page.locator('#member-role').textContent(),'Registered timer');
   assert(!(await page.evaluate(()=>ONX_PAGES.saved())).some(p=>p.entities.includes('timer.tea')));
-  await page.click('[data-timer="timer.tea"]');assert.equal(await page.locator('#timer-list li').count(),0);
+  await page.click('[data-timer="timer.tea"]');
+  // The integration's timer feeds share the list and sync with Home Assistant.
+  await page.locator('[data-feed="sensor.zero_maria_timers"]').waitFor();
+  assert.equal(await page.locator('#timer-list li').count(),1);
+  await page.evaluate(()=>{nextPick={entity:'sensor.zero_alex_timers',name:'Alex timers',state:'idle',attributes:{timers:[],count:0}}});await page.click('#add-timer');
+  await page.locator('[data-feed="sensor.zero_alex_timers"]').waitFor();
+  assert.deepEqual(feedChanges,['add:sensor.zero_alex_timers']);
+  assert(!(await page.evaluate(()=>testSlots.some(s=>s.entity==='sensor.zero_alex_timers'))),'A feed is not a registered slot');
+  await page.evaluate(()=>{nextPick={entity:'sensor.kitchen_timer_feed',name:'Kitchen satellite'}});await page.click('#add-timer');
+  await page.locator('[data-feed="sensor.kitchen_timer_feed"]').waitFor();
+  await page.click('[data-feed="sensor.zero_maria_timers"]');
+  await page.locator('[data-feed="sensor.zero_maria_timers"]').waitFor({state:'detached'});
+  assert.deepEqual(feedChanges,['add:sensor.zero_alex_timers','add:sensor.kitchen_timer_feed','remove:sensor.zero_maria_timers']);
+  feedSources.splice(0,feedSources.length);await page.evaluate(()=>{nextPick=null});
+  await page.locator('#timer-list li').first().waitFor({state:'detached',timeout:20000});
+  assert.equal(await page.locator('#timer-list li').count(),0);
   // Incomplete pages are not saved.
   await page.click('#add-page');assert.equal(await save(),false);assert.match(await status(),/Fill every position/);assert.equal(payloads.length,4);
   await page.click('#delete-page');

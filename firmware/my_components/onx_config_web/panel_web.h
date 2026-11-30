@@ -70,7 +70,7 @@ static const char PANEL_JS[] = R"ONXPANEL(
  const MAX_ENTRIES=250,ICON_RE=/^mdi:[a-z0-9-]{1,76}$/;
  const compact=e=>/^(sensor|binary_sensor)\./.test(e);
  const isTimer=e=>/^(timer|sensor)\./.test(e);
- let pageConfigs=[],savedPages='[]',panelPages='[]',pagesLoaded=false,pageError='',editorSlots=[],editorActive=-1,editorEntity='',editorBusy=false,editorTarget=null,selectedPage=0,selectedPos=0,timerEntity='',view='page',saving=false,redraw=()=>{};
+ let pageConfigs=[],savedPages='[]',panelPages='[]',pagesLoaded=false,pageError='',editorSlots=[],editorActive=-1,editorEntity='',editorBusy=false,editorTarget=null,selectedPage=0,selectedPos=0,timerEntity='',view='page',saving=false,redraw=()=>{},timerFeeds={known:false,sources:[],max:4,error:''},feedBusy=false;
  const app=()=>globalThis.ONX_APP;
  // The main-view preview shows the selected page, else the page this entity leads.
  const pageFor=entity=>{const sel=pageConfigs[selectedPage],p=view==='page'&&sel?.entities.includes(entity)?sel:pageConfigs.find(p=>lead(p)===entity);return p?{...p,ids:p.entities}:{layout:'single',ids:[entity]}};
@@ -442,13 +442,19 @@ static const char PANEL_JS[] = R"ONXPANEL(
   const names=pageConfigs.map(p=>p.entities.map(e=>e&&nameOf(e)+'|'+iconOf(e)+'|'+(app()?.dirtyAt?.(slotOf(e))?1:0)));
   patch('slots',JSON.stringify([pageConfigs,savedPages,names,view,selectedPage,locked,pagesLoaded,pageError,!!editorTarget]),()=>[...(pageConfigs.length?pageConfigs.map((p,i)=>pageButton(p,i,savedList)):[el('p','empty-note',pagesLoaded||editorTarget?'No pages yet.':pageError||'Loading pages…')]),newPageDrop()]);
   const count=used();$('slot-capacity').textContent=count+' entit'+(count===1?'y':'ies');$('slot-capacity').title=count+' entity entries in use (pages and timers; up to '+MAX_ENTRIES+')';
-  const timers=editorSlots.filter(s=>s.entity&&s.timerHidden==='1');
-  patch('timer-list',JSON.stringify([timers.map(t=>t.entity+'|'+nameOf(t.entity)),view,timerEntity,locked]),()=>timers.map(t=>{
+  const timers=editorSlots.filter(s=>s.entity&&s.timerHidden==='1'),feeds=timerFeeds.sources;
+  patch('timer-list',JSON.stringify([timers.map(t=>t.entity+'|'+nameOf(t.entity)),feeds.map(f=>f+'|'+nameOf(f)),view,timerEntity,locked,feedBusy]),()=>[...timers.map(t=>{
    const li=el('li'),open=el('button'),box=el('span','slot-icon');open.type='button';box.append(mdi(iconOf(t.entity)));
    const text=el('span','item-text');text.append(el('span','',nameOf(t.entity)),el('small','',t.entity));open.append(box,text);open.setAttribute('aria-current',String(view==='timer'&&timerEntity===t.entity));open.disabled=locked;
    open.onclick=()=>{view='timer';timerEntity=t.entity;status('');if(!focusMember())touch()};
-   const rm=tool('Remove timer '+nameOf(t.entity),'m6 6 12 12M18 6 6 18');rm.className='icon-button';rm.dataset.timer=t.entity;rm.disabled=locked;rm.onclick=()=>removeTimer(t.entity);li.append(open,rm);return li}));
-  for(const id of ['add-page','add-first-page','add-timer'])$(id).disabled=locked;
+   const rm=tool('Remove timer '+nameOf(t.entity),'m6 6 12 12M18 6 6 18');rm.className='icon-button';rm.dataset.timer=t.entity;rm.disabled=locked;rm.onclick=()=>removeTimer(t.entity);li.append(open,rm);return li}),
+   // Timer feeds of the Room Companion integration: saved in Home Assistant at once, not with the pages.
+   ...feeds.map(f=>{
+    const li=el('li'),open=el('button'),box=el('span','slot-icon');open.type='button';box.append(mdi('mdi:timer-sync-outline'));
+    const text=el('span','item-text');text.append(el('span','',nameOf(f)),el('small','','Home Assistant feed · '+f));open.append(box,text);open.setAttribute('aria-current','false');
+    open.onclick=()=>status('A timer feed of the Room Companion integration. Its timers show on the timer screen; removing it here also removes it there.');
+    const rm=tool('Remove timer feed '+nameOf(f),'m6 6 12 12M18 6 6 18');rm.className='icon-button';rm.dataset.feed=f;rm.disabled=feedBusy;rm.onclick=()=>changeFeed('remove',f);li.append(open,rm);return li})]);
+  for(const id of ['add-page','add-first-page','add-timer'])$(id).disabled=locked;$('add-timer').disabled=locked||feedBusy;
   const p=view==='page'?pageConfigs[selectedPage]:null;
   $('pages-empty').hidden=!(view==='page'&&!p);
   for(const id of ['page-head','page-layouts','page-canvas'])$(id).hidden=!p;
@@ -483,8 +489,33 @@ static const char PANEL_JS[] = R"ONXPANEL(
   $('slot-title').textContent=(view==='timer'?nameOf(timerEntity):p?pageTitle(p,selectedPage):'Pages')+(editorTarget?' · '+editorTarget.name:'');
   if(pageError&&!pagesLoaded&&!editorTarget)status(pageError);
  }
+ // Timers section ↔ the integration's "Timer feeds" option (room_companion.set_timer_feeds).
+ // A feed is a sensor in the feed format: a Zero profile (timers + count
+ // attributes), a voice satellite's *_timer_feed, or any JSON {"timers":[…]} state.
+ function isFeed(item){
+  if(!item||!/^sensor\./.test(item.entity))return false;
+  if(/_timer_feed$/.test(item.entity))return true;
+  const a=item.attributes||{};if(Array.isArray(a.timers)&&typeof a.count==='number')return true;
+  try{const v=JSON.parse(item.state);return !!v&&typeof v==='object'&&Array.isArray(v.timers)}catch{return false}
+ }
+ async function loadFeeds(){
+  try{const r=await rpc({op:'timer_feeds'});timerFeeds={known:!!r.known,sources:Array.isArray(r.sources)?r.sources.filter(x=>typeof x==='string'):[],max:Number(r.max)||4,error:r.error||''}}catch{}
+  renderPageEditor();
+ }
+ async function changeFeed(action,entity){
+  const want=action==='add';feedBusy=true;renderPageEditor();
+  try{
+   await rpc({op:'timer_feeds_set',action,entity});
+   status((want?'Adding ':'Removing ')+nameOf(entity)+(want?' to':' from')+' the Room Companion timer feeds…');
+   for(const wait of [1000,2000,3000,4000]){await new Promise(r=>setTimeout(r,wait));await loadFeeds();if(timerFeeds.error||timerFeeds.sources.includes(entity)===want)break}
+   status(timerFeeds.error||(timerFeeds.sources.includes(entity)===want?nameOf(entity)+(want?' is now a timer feed in Home Assistant.':' is no longer a timer feed.'):'Home Assistant has not confirmed the change yet.'));
+  }catch(error){status(error.message)}
+  finally{feedBusy=false;renderPageEditor()}
+ }
+ // Changes made in Home Assistant appear here too.
+ setInterval(()=>{if(!document.hidden&&!feedBusy)loadFeeds()},15000);
  function removeTimer(e){const i=slotOf(e);if(i<0)return;app()?.setTimer(i,false);release(e);if(timerEntity===e)view='page';touch()}
- $('add-timer').onclick=()=>app()?.pick(isTimer,item=>{try{let i=slotOf(item.entity);if(i<0)i=app().add(item);app().setTimer(i,true);view='timer';timerEntity=item.entity;if(!focusMember())touch()}catch(error){status(error.message)}});
+ $('add-timer').onclick=()=>app()?.pick(isTimer,item=>{if(isFeed(item)){if(!timerFeeds.sources.includes(item.entity))changeFeed('add',item.entity);else status(nameOf(item.entity)+' is already a timer feed.');return}try{let i=slotOf(item.entity);if(i<0)i=app().add(item);app().setTimer(i,true);view='timer';timerEntity=item.entity;if(!focusMember())touch()}catch(error){status(error.message)}});
  const addPage=()=>{pageConfigs.push({name:'',icon:'',layout:'single',entities:['']});selectPage(pageConfigs.length-1)};
  $('add-page').onclick=$('add-first-page').onclick=addPage;
  $('delete-page').onclick=()=>{const p=pageConfigs[selectedPage];if(!p)return;const title=pageTitle(p,selectedPage);pageConfigs.splice(selectedPage,1);for(const e of p.entities)release(e);status('“'+title+'” deleted. Discard changes to restore it.');selectPage(Math.max(0,selectedPage-1))};
@@ -847,6 +878,7 @@ static const char PANEL_JS[] = R"ONXPANEL(
   editorActive=active;editorEntity=e;
   if(!focusMember())renderPageEditor();
  };
+ loadFeeds();
  rpc({op:'panel_pages'}).then(result=>{panelPages=JSON.stringify(normalize(result.pages));pagesLoaded=true;if(!editorTarget){pageConfigs=JSON.parse(panelPages);savedPages=panelPages;selectedPage=0;selectedPos=Math.max(0,pageConfigs[0]?.entities.findIndex(Boolean)??0)}focusMember();touch()}).catch(error=>{pageError='Could not load pages: '+error.message;renderPageEditor()});
  // Mirrors onx_panel_layout::geometry (portrait and landscape).
  // Stacks pass their rows as `rows` and, optionally, which positions are

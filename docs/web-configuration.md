@@ -128,6 +128,15 @@ Assistant `timer.*` or a supported timer sensor without giving it a page. Its
 automatic popup and the timer screen still show it. A registered timer can
 also be placed on pages. Each timer counts once toward the **40 entities**.
 
+The **Timers** list also shows the **Timer feeds** of the Room Companion
+integration (0.8.0 or newer), marked **Home Assistant feed**: Zero profiles,
+voice satellites' `*_timer_feed` sensors and other sensors in the
+[timer feed format](https://github.com/fixtse/ha-room-companion/blob/main/docs/display-feeds.md).
+The list and the integration's option stay in sync both ways. Choosing a feed
+sensor with **Add timer**, or removing a feed, changes it in Home Assistant at
+once (not with **Save**); feeds chosen in Home Assistant appear here within
+seconds. The panel shows up to four feeds; they use no entity entries.
+
 The same entity can appear on several pages and in the timer list. It keeps a
 single entry (one shortcut, gesture and quick-action setup) and one Home
 Assistant subscription. Only one page can use it as its leading (large/top)

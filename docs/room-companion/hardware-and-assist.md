@@ -123,11 +123,13 @@ with what was heard and the reply, and lists every active or paused timer.
      (`sensor.<device>_activity`).
    - Under **Timer feeds**, select the satellite's **Timer feed** sensor
      (`sensor.<device>_timer_feed`). This creates a countdown sensor whose
-     `timers` attribute lists every active, paused, and ringing timer.
-3. On the panel's configuration page:
-   - Open **Device settings → Assist**, choose the resulting
-     `sensor.<device>_activity` sensor, and save.
-   - Add the resulting countdown sensor under **Timers → Add timer**.
+     `timers` attribute lists every active, paused, and ringing timer. The
+     integration sends it to the panel; it then appears in the configuration
+     page's **Timers** section. With integration **0.8.0** or newer you can
+     instead add the **Timer feed** sensor there with **Timers → Add timer**:
+     both lists stay in sync.
+3. On the panel's configuration page, open **Device settings → Assist**,
+   choose the resulting `sensor.<device>_activity` sensor, and save.
 
 #### Adding support to any other ESPHome voice satellite
 

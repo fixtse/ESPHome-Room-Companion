@@ -54,6 +54,30 @@ onx_config_web:
       if (!panel.empty()) return panel;
     }
     #endif
+    // Timers section of the configuration page: the integration's timer feeds.
+    if (query.op == "timer_feeds") {
+      return onx_entity_config::build_json([&](JsonObject root) {
+        root["known"] = custom_logic_entity_sub::companion_timer_sources_known;
+        root["max"] = custom_logic_entity_sub::COMPANION_TIMER_SLOTS;
+        root["error"] = custom_logic_entity_sub::companion_timer_feeds_error;
+        auto sources = root["sources"].to<JsonArray>();
+        for (const auto &source : custom_logic_entity_sub::companion_timer_sources) sources.add(source);
+      });
+    }
+    if (query.op == "timer_feeds_set") {
+      if (query.action != "add" && query.action != "remove") return onx_entity_config::error("Unknown timer feed change");
+      if (!custom_logic_entity_sub::valid_sensor_entity(query.entity)) return onx_entity_config::error("Timer feeds are sensors");
+      if (!id(normal_ha_api_connected)) return onx_entity_config::error("The panel is not connected to Home Assistant");
+      if (!custom_logic_entity_sub::companion_timer_sources_known)
+        return onx_entity_config::error("Set up the Room Companion integration (0.8.0 or later) for this panel first");
+      const auto &sources = custom_logic_entity_sub::companion_timer_sources;
+      if (query.action == "add" && std::find(sources.begin(), sources.end(), query.entity) == sources.end() &&
+          sources.size() >= custom_logic_entity_sub::COMPANION_TIMER_SLOTS)
+        return onx_entity_config::error("The panel shows up to four timer feeds");
+      custom_logic_entity_sub::companion_timer_feeds_error.clear();
+      id(timer_feeds_change).execute(query.action, query.entity);
+      return std::string("{\"queued\":true}");
+    }
     if (query.op == "state") return onx_entity_config::state(id(ha_host).state, id(normal_wifi_connected), id(normal_ha_api_connected), id(wifi_rssi).state, id(media_cover_image)->last_error());
     if (query.op == "preview") {
       onx_preview::Context c;

@@ -74,6 +74,12 @@ api:
         - lambda: |-
             onx_assist_external::set_companion_feeds(id(api_server), assist);
             custom_logic_entity_sub::set_companion_timers(id(api_server), timers);
+    - action: set_timer_sources
+      description: Source sensors of the Room Companion integration's timer feeds, for the configuration page's Timers section.
+      variables:
+        sources: string
+      then:
+        - lambda: 'custom_logic_entity_sub::set_companion_timer_sources(sources);'
 
 lvgl:
   id: lvgl_ui
