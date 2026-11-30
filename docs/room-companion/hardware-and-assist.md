@@ -102,27 +102,73 @@ prevents new captures and stops the running pipeline; it is a software control,
 not physical electrical isolation. Reply volume (default 60%) is on the
 settings page and part of presets.
 
-### Display for a Voice PE or ReSpeaker Lite
+### Display for an external voice satellite (Voice PE, ReSpeaker Lite, or custom)
 
 Any Room Companion build, including the lite builds without a microphone, can
-show the conversations of a Home Assistant Voice PE or ReSpeaker Lite
-satellite. The satellite keeps listening and speaking; the panel shows the
-same overlay with what was heard and the reply.
+show the conversations and timers of an external ESPHome voice satellite. The
+satellite keeps listening and speaking; the panel shows the same Assist overlay
+with what was heard and the reply, and lists every active or paused timer.
 
-1. Install the [esp-ota](https://github.com/fixtse/esp-ota) firmware on the
+#### Using the prebuilt `esp-ota` satellite firmware
+
+1. Install the [esp-ota](https://github.com/fixtse/esp-ota) firmware on your
    satellite (`voice-pe-sound-sense` or `respeaker-satellite`, version
-   2026.11.1.1 or later). It adds the sensor **Assist display** and the
-   buttons **Assist start** and **Assist stop**.
-2. On the panel's configuration page, open **Device settings → Assist**,
-   choose the satellite's *Assist display* sensor under **Voice satellite
-   display** and save.
+   2026.11.1.3 or later). It adds **Assist display** (`sensor.<device>_assist_display`),
+   **Timer feed** (`sensor.<device>_timer_feed`), **Assist start** / **Assist stop**,
+   and **Stop timer alarm**.
+2. In Home Assistant (Room Companion integration **0.5.1** or newer), open
+   **Settings → Devices & services → Room Companion → Configure**:
+   - Under **Assist activity feeds**, select the satellite's **Assist display**
+     sensor (`sensor.<device>_assist_display`). This creates an activity sensor
+     (`sensor.<device>_activity`).
+   - Under **Timer feeds**, select the satellite's **Timer feed** sensor
+     (`sensor.<device>_timer_feed`). This creates a countdown sensor whose
+     `timers` attribute lists every active, paused, and ringing timer.
+3. On the panel's configuration page:
+   - Open **Device settings → Assist**, choose the resulting
+     `sensor.<device>_activity` sensor, and save.
+   - Add the resulting countdown sensor under **Timers → Add timer**.
+
+#### Adding support to any other ESPHome voice satellite
+
+If you maintain your own ESPHome voice satellite YAML (for example, a custom
+Voice PE, ReSpeaker Lite, ESP32-S3-BOX, or other ESPHome Assist satellite), add
+the shared feed packages from `fixtse/esp-ota`:
+
+```yaml
+substitutions:
+  # C++ expression that is true while the satellite's microphone is muted
+  # (for example "id(master_mute_switch).state" on Voice PE,
+  # "id(mic_mute_switch).state" on ReSpeaker Lite, or "false" if unused).
+  assist_display_muted: "false"
+
+packages:
+  room_companion_feeds:
+    url: https://github.com/fixtse/esp-ota
+    ref: main
+    refresh: 0s
+    files:
+      - configs/common/assist-display.yaml
+      - configs/common/timer-feed.yaml
+```
+
+Requirements in your satellite's base YAML:
+- `configs/common/assist-display.yaml` expects your `voice_assistant` component
+  to have `id: va`, your announcement `media_player` to have
+  `id: external_media_player`, and the `assist_display_muted` substitution.
+- `configs/common/timer-feed.yaml` expects `id: va` and a `switch` (or boolean
+  state) with `id: timer_ringing` that is on while a timer alarm is ringing.
+- To let the panel silence a ringing timer alarm, also expose a template button
+  named `"Stop timer alarm"` (`button.<device>_stop_timer_alarm`) that turns off
+  `timer_ringing` (or include `configs/common/voice-timer-display.yaml` as well).
 
 While the satellite's conversation is shown, the panel's microphone starts or
 stops the satellite and **Stop** stops it. On panels without a microphone the
 **[Local] Assist** control does the same. The panel's own Assist, when it is
 running, keeps the screen. Replies longer than about 200 characters are
-shortened, because Home Assistant limits a sensor's state to 255 characters.
-Choose **None** to turn this off.
+shortened on the satellite feed because Home Assistant limits a sensor's state
+to 255 characters. Choose **None** in **Device settings → Assist** to turn this
+off.
 
 The OTA builds use `firmware/ONX2432G028.wake-word.yaml` and
 `firmware/ONX3248G035.wake-word.yaml`, which enable local “Okay Nabu” by default.
