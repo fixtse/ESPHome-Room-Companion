@@ -490,32 +490,61 @@ static const char PANEL_JS[] = R"ONXPANEL(
   if(pageError&&!pagesLoaded&&!editorTarget)status(pageError);
  }
  // Timers section ↔ the integration's "Timer feeds" option (room_companion.set_timer_feeds).
- // A feed is a sensor in the feed format: a Zero profile (timers + count
- // attributes), a voice satellite's *_timer_feed, or any JSON {"timers":[…]} state.
- function isFeed(item){
-  if(!item||!/^sensor\./.test(item.entity))return false;
-  if(/_timer_feed$/.test(item.entity))return true;
-  const a=item.attributes||{};if(Array.isArray(a.timers)&&typeof a.count==='number')return true;
-  try{const v=JSON.parse(item.state);return !!v&&typeof v==='object'&&Array.isArray(v.timers)}catch{return false}
+ // The feed sensor behind a catalogue item, else '': a Zero profile (timers +
+ // count attributes), a voice satellite's *_timer_feed, any JSON {"timers":[…]}
+ // state, or the integration's countdown of one of them (its feed_source).
+ function feedSource(item){
+  if(!item||!/^sensor\./.test(item.entity))return '';
+  const a=item.attributes||{};
+  if(typeof a.feed_source==='string'&&/^sensor\.[a-z0-9_]+$/.test(a.feed_source))return a.feed_source;
+  if(/_countdown$/.test(item.entity)&&Array.isArray(a.timers))return '';  // An older integration's countdown: source unknown.
+  if(/_timer_feed$/.test(item.entity))return item.entity;
+  if(Array.isArray(a.timers)&&typeof a.count==='number')return item.entity;
+  try{const v=JSON.parse(item.state);if(v&&typeof v==='object'&&Array.isArray(v.timers))return item.entity}catch{}
+  return '';
+ }
+ // Timers registered before the sync existed: once Home Assistant's entity list
+ // is loaded and nothing is unsaved, feeds move to the integration and their
+ // entries leave the panel (kept when a page still shows them).
+ const moved=new Set();
+ async function migrateTimers(){
+  const a=app();
+  if(!timerFeeds.known||feedBusy||saving||editorBusy||editorTarget||!a?.item||!a.saveAll)return;
+  if(editorSlots.some((_,i)=>a.dirtyAt?.(i)))return;
+  const moves=[];
+  for(const [i,s] of editorSlots.entries()){
+   if(!s.entity||s.timerHidden!=='1'||moved.has(s.entity))continue;
+   const src=feedSource(a.item(s.entity));if(src)moves.push({i,entity:s.entity,src});
+  }
+  if(!moves.length)return;
+  for(const m of moves)moved.add(m.entity);
+  for(const src of new Set(moves.map(m=>m.src)))if(!timerFeeds.sources.includes(src))await changeFeed('add',src,true);
+  const done=moves.filter(m=>timerFeeds.sources.includes(m.src));
+  if(!done.length)return;
+  for(const m of done){a.setTimer(m.i,false);release(m.entity)}
+  touch();
+  const ok=await a.saveAll();
+  status(ok===false?'Moved timers to Home Assistant feeds; save to remove them from the panel.':'Moved '+done.length+' registered timer'+(done.length===1?'':'s')+' to the Room Companion timer feeds.');
  }
  async function loadFeeds(){
   try{const r=await rpc({op:'timer_feeds'});timerFeeds={known:!!r.known,sources:Array.isArray(r.sources)?r.sources.filter(x=>typeof x==='string'):[],max:Number(r.max)||4,error:r.error||''}}catch{}
   renderPageEditor();
+  if(!feedBusy)void migrateTimers();
  }
- async function changeFeed(action,entity){
+ async function changeFeed(action,entity,quiet=false){
   const want=action==='add';feedBusy=true;renderPageEditor();
   try{
    await rpc({op:'timer_feeds_set',action,entity});
    status((want?'Adding ':'Removing ')+nameOf(entity)+(want?' to':' from')+' the Room Companion timer feeds…');
    for(const wait of [1000,2000,3000,4000]){await new Promise(r=>setTimeout(r,wait));await loadFeeds();if(timerFeeds.error||timerFeeds.sources.includes(entity)===want)break}
-   status(timerFeeds.error||(timerFeeds.sources.includes(entity)===want?nameOf(entity)+(want?' is now a timer feed in Home Assistant.':' is no longer a timer feed.'):'Home Assistant has not confirmed the change yet.'));
+   if(!quiet||timerFeeds.error)status(timerFeeds.error||(timerFeeds.sources.includes(entity)===want?nameOf(entity)+(want?' is now a timer feed in Home Assistant.':' is no longer a timer feed.'):'Home Assistant has not confirmed the change yet.'));
   }catch(error){status(error.message)}
   finally{feedBusy=false;renderPageEditor()}
  }
  // Changes made in Home Assistant appear here too.
  setInterval(()=>{if(!document.hidden&&!feedBusy)loadFeeds()},15000);
  function removeTimer(e){const i=slotOf(e);if(i<0)return;app()?.setTimer(i,false);release(e);if(timerEntity===e)view='page';touch()}
- $('add-timer').onclick=()=>app()?.pick(isTimer,item=>{if(isFeed(item)){if(!timerFeeds.sources.includes(item.entity))changeFeed('add',item.entity);else status(nameOf(item.entity)+' is already a timer feed.');return}try{let i=slotOf(item.entity);if(i<0)i=app().add(item);app().setTimer(i,true);view='timer';timerEntity=item.entity;if(!focusMember())touch()}catch(error){status(error.message)}});
+ $('add-timer').onclick=()=>app()?.pick(isTimer,item=>{const src=feedSource(item);if(src){if(!timerFeeds.sources.includes(src))changeFeed('add',src);else status(nameOf(src)+' is already a timer feed.');return}try{let i=slotOf(item.entity);if(i<0)i=app().add(item);app().setTimer(i,true);view='timer';timerEntity=item.entity;if(!focusMember())touch()}catch(error){status(error.message)}});
  const addPage=()=>{pageConfigs.push({name:'',icon:'',layout:'single',entities:['']});selectPage(pageConfigs.length-1)};
  $('add-page').onclick=$('add-first-page').onclick=addPage;
  $('delete-page').onclick=()=>{const p=pageConfigs[selectedPage];if(!p)return;const title=pageTitle(p,selectedPage);pageConfigs.splice(selectedPage,1);for(const e of p.entities)release(e);status('“'+title+'” deleted. Discard changes to restore it.');selectPage(Math.max(0,selectedPage-1))};

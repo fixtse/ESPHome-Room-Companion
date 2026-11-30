@@ -194,6 +194,13 @@ const {chromium}=require('playwright');
   feedSources.splice(0,feedSources.length);await page.evaluate(()=>{nextPick=null});
   await page.locator('#timer-list li').first().waitFor({state:'detached',timeout:20000});
   assert.equal(await page.locator('#timer-list li').count(),0);
+  // A timer registered before the sync (the integration's countdown of a feed) moves to the integration.
+  await page.evaluate(()=>{testSlots.push({entity:'sensor.old_countdown',name:'Old countdown',timerHidden:'1'});
+   ONX_APP.item=e=>e==='sensor.old_countdown'?{entity:e,state:'idle',attributes:{timers:[],count:0,feed_source:'sensor.zero_old_timers'}}:null;
+   window.saves=0;ONX_APP.saveAll=async()=>{saves++;return true};ONX_APP.refresh()});
+  await page.locator('[data-feed="sensor.zero_old_timers"]').waitFor({timeout:25000});
+  await page.waitForFunction(()=>saves===1&&!testSlots.some(s=>s.entity==='sensor.old_countdown'));
+  assert.deepEqual(feedChanges.at(-1),'add:sensor.zero_old_timers');
   // Incomplete pages are not saved.
   await page.click('#add-page');assert.equal(await save(),false);assert.match(await status(),/Fill every position/);assert.equal(payloads.length,4);
   await page.click('#delete-page');

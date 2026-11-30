@@ -136,6 +136,9 @@ The list and the integration's option stay in sync both ways. Choosing a feed
 sensor with **Add timer**, or removing a feed, changes it in Home Assistant at
 once (not with **Save**); feeds chosen in Home Assistant appear here within
 seconds. The panel shows up to four feeds; they use no entity entries.
+Timers registered on the panel before this sync that are feeds (or the
+integration's countdown of a feed) move to the integration automatically the
+next time the page opens with Home Assistant connected and nothing unsaved.
 
 The same entity can appear on several pages and in the timer list. It keeps a
 single entry (one shortcut, gesture and quick-action setup) and one Home
