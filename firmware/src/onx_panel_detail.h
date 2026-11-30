@@ -2130,32 +2130,37 @@ inline std::vector<TimerItem> local_items() {
 inline std::function<std::vector<std::string>()> timer_entities;
 inline std::vector<TimerItem> all_timers() {
   std::vector<TimerItem> out = local_items();
-  if (timer_entities)
-    for (const auto &e : timer_entities()) {
-      const auto *d = custom_logic_entity_sub::entity_detail(e);
-      if (d == nullptr || !d->received || !d->available) continue;
-      auto title = custom_logic::ha_entity_title_from_registry_cache(e);
-      title = title.empty() ? e : onx_media::display_text(title);
-      if (d->external_timers.empty()) { out.push_back(entity_timer(e, *d, title)); continue; }
-      std::vector<std::string> seen;
-      for (const auto &timer : d->external_timers) {
-        std::string key = e + '#' + timer.name + '/' + timer.duration;
-        const std::string base = key;
-        for (int n = 2; std::find(seen.begin(), seen.end(), key) != seen.end(); ++n) key = base + '/' + std::to_string(n);
-        seen.push_back(key);
-        time_t finish = 0;
-        const bool known = custom_logic_entity_sub::parse_ha_datetime_epoch(timer.deadline, &finish);
-        const auto total = onx_timer::duration_seconds(timer.duration);
-        const auto view = onx_timer::view(timer.status, total, onx_timer::duration_seconds(timer.remaining),
-                                          onx_timer::deadline_epoch(known, finish), std::time(nullptr));
-        TimerItem item{key, e, timer.name.empty() ? title : timer.name, "External timer", timer.status,
-                       view.seconds_left, std::isfinite(total) ? total : 0, view.ready, false};
-        item.voice = !onx_timer::stop_alarm_button(timer.source).empty();
-        item.voice_source = timer.source;
-        item.voice_name = timer.name;
-        out.push_back(std::move(item));
-      }
+  std::vector<std::string> entities;
+  if (timer_entities) entities = timer_entities();
+  for (const auto &ct : custom_logic_entity_sub::companion_timers) {
+    if (!ct.entity_id.empty() && std::find(entities.begin(), entities.end(), ct.entity_id) == entities.end())
+      entities.push_back(ct.entity_id);
+  }
+  for (const auto &e : entities) {
+    const auto *d = custom_logic_entity_sub::entity_detail(e);
+    if (d == nullptr || !d->received || !d->available) continue;
+    auto title = custom_logic::ha_entity_title_from_registry_cache(e);
+    title = title.empty() ? e : onx_media::display_text(title);
+    if (d->external_timers.empty()) { out.push_back(entity_timer(e, *d, title)); continue; }
+    std::vector<std::string> seen;
+    for (const auto &timer : d->external_timers) {
+      std::string key = e + '#' + timer.name + '/' + timer.duration;
+      const std::string base = key;
+      for (int n = 2; std::find(seen.begin(), seen.end(), key) != seen.end(); ++n) key = base + '/' + std::to_string(n);
+      seen.push_back(key);
+      time_t finish = 0;
+      const bool known = custom_logic_entity_sub::parse_ha_datetime_epoch(timer.deadline, &finish);
+      const auto total = onx_timer::duration_seconds(timer.duration);
+      const auto view = onx_timer::view(timer.status, total, onx_timer::duration_seconds(timer.remaining),
+                                        onx_timer::deadline_epoch(known, finish), std::time(nullptr));
+      TimerItem item{key, e, timer.name.empty() ? title : timer.name, "External timer", timer.status,
+                     view.seconds_left, std::isfinite(total) ? total : 0, view.ready, false};
+      item.voice = !onx_timer::stop_alarm_button(timer.source).empty();
+      item.voice_source = timer.source;
+      item.voice_name = timer.name;
+      out.push_back(std::move(item));
     }
+  }
   return out;
 }
 inline bool running(const TimerItem &t) { return t.state == "active" || t.state == "paused" || t.state == "ringing"; }

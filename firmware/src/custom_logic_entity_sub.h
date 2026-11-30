@@ -393,6 +393,8 @@ struct EntityDetailState {
   float minimum{NAN}, maximum{NAN}, step{NAN}, humidity_min{NAN}, humidity_max{NAN};
 };
 static onx_memory::PagedArray<EntityDetailState, custom_logic::CONFIGURABLE_DEVICE_SLOT_COUNT> entity_details{};
+static constexpr size_t COMPANION_TIMER_SLOTS = 4;
+static std::array<EntityDetailState, COMPANION_TIMER_SLOTS> companion_timers{};
 
 inline float detail_number(const std::string &value) {
   char *end = nullptr;
@@ -404,6 +406,8 @@ inline EntityDetailState *entity_detail(const std::string &entity_id) {
   if (entity_id.empty()) return nullptr;
   for (size_t i = 0; i < entity_details.allocated_limit(); ++i)
     if (auto *detail = entity_details.find(i); detail != nullptr && detail->entity_id == entity_id) return detail;
+  for (auto &detail : companion_timers)
+    if (detail.entity_id == entity_id) return &detail;
   return nullptr;
 }
 
@@ -476,6 +480,35 @@ inline std::string next_climate_mode(const std::string &entity_id) {
 
 class DeviceSlotStateUpdater {
  public:
+  static bool apply_timers_attribute(EntityDetailState &detail, const std::string &value) {
+    const auto json = onx_timer::attribute_json(value);
+    JsonDocument doc = custom_logic::make_psram_json_document();
+    if (json.empty() || deserializeJson(doc, json) != DeserializationError::Ok || !doc.is<JsonArray>()) return false;
+    // Prefer ringing, then earliest running, then paused timers.
+    detail.external_timers.clear();
+    JsonObjectConst best;
+    int best_rank = 99;
+    double best_finish = INFINITY;
+    for (JsonObjectConst timer : doc.as<JsonArrayConst>()) {
+      const std::string status = timer["status"] | "";
+      const int rank = status == "ringing" ? 0 : (status == "set" || status == "running" || status == "active") ? 1 : status == "paused" ? 2 : 99;
+      const double finish = timer["fire_time"].is<double>() ? timer["fire_time"].as<double>() : INFINITY;
+      if (rank < 99 && detail.external_timers.size() < 8) {
+        detail.external_timers.push_back({timer["label"] | "", rank == 0 ? "ringing" : rank == 1 ? "active" : "paused",
+            timer["duration"] | "", timer["remaining"] | "", timer["local_time_iso"] | "", timer["source"] | ""});
+      }
+      if (rank < best_rank || (rank == best_rank && finish < best_finish)) { best = timer; best_rank = rank; best_finish = finish; }
+    }
+    detail.google_timer = true;
+    detail.google_state = best_rank == 0 ? "ringing" : best_rank == 1 ? "active" : best_rank == 2 ? "paused" : "idle";
+    detail.state = detail.google_state;
+    detail.timer_duration = best["duration"] | "";
+    detail.timer_remaining = best["remaining"] | "";
+    detail.timer_finishes_at = best["local_time_iso"] | "";
+    detail.timer_name = std::string(best["label"] | "").substr(0, 80);
+    detail.available = detail.received = true;
+    return true;
+  }
   DeviceSlotStateUpdater(size_t slot, std::string entity_id) : slot_(slot), entity_id_(std::move(entity_id)) {}
 
   void on_state_changed(const std::string &field, esphome::StringRef raw_value) {
@@ -565,31 +598,7 @@ class DeviceSlotStateUpdater {
         detail.state = detail.google_timer ? detail.google_state : value;
       }
       else if (field == "timers") {
-        const auto json = onx_timer::attribute_json(value);
-        JsonDocument doc = custom_logic::make_psram_json_document();
-        if (json.empty() || deserializeJson(doc, json) != DeserializationError::Ok || !doc.is<JsonArray>()) return;
-        // Prefer ringing, then earliest running, then paused timers.
-        detail.external_timers.clear();
-        JsonObjectConst best;
-        int best_rank=99; double best_finish=INFINITY;
-        for (JsonObjectConst timer : doc.as<JsonArrayConst>()) {
-          const std::string status = timer["status"] | "";
-          const int rank = status == "ringing" ? 0 : (status == "set" || status == "running" || status == "active") ? 1 : status == "paused" ? 2 : 99;
-          const double finish = timer["fire_time"].is<double>() ? timer["fire_time"].as<double>() : INFINITY;
-          if (rank < 99 && detail.external_timers.size() < 8) {
-            detail.external_timers.push_back({timer["label"] | "", rank == 0 ? "ringing" : rank == 1 ? "active" : "paused",
-                timer["duration"] | "", timer["remaining"] | "", timer["local_time_iso"] | "", timer["source"] | ""});
-          }
-          if (rank < best_rank || (rank == best_rank && finish < best_finish)) {best=timer;best_rank=rank;best_finish=finish;}
-        }
-        detail.google_timer = true;
-        detail.google_state = best_rank == 0 ? "ringing" : best_rank == 1 ? "active" : best_rank == 2 ? "paused" : "idle";
-        detail.state = detail.google_state;
-        detail.timer_duration = best["duration"] | "";
-        detail.timer_remaining = best["remaining"] | "";
-        detail.timer_finishes_at = best["local_time_iso"] | "";
-        detail.timer_name = std::string(best["label"] | "").substr(0,80);
-        detail.available = detail.received = true;
+        if (!apply_timers_attribute(detail, value)) return;
         custom_logic::set_normal_ui_device_online_state(ui_slot, true);
       }
       else if (field == "duration") detail.timer_duration = value;
@@ -1103,6 +1112,44 @@ class DeviceSlotStateUpdater {
   size_t slot_;
   std::string entity_id_;
 };
+
+inline void set_companion_timers(esphome::api::APIServer *api, const std::string &csv) {
+  std::vector<std::string> next;
+  size_t pos = 0;
+  while (pos < csv.size() && next.size() < COMPANION_TIMER_SLOTS) {
+    size_t comma = csv.find(',', pos);
+    std::string item = csv.substr(pos, comma == std::string::npos ? std::string::npos : comma - pos);
+    if (item.size() > 7 && item.size() <= 128 && has_prefix(item, "sensor.") &&
+        std::find(next.begin(), next.end(), item) == next.end()) {
+      bool ok = true;
+      for (size_t k = 7; k < item.size(); ++k) {
+        const char c = item[k];
+        if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_')) { ok = false; break; }
+      }
+      if (ok) next.push_back(std::move(item));
+    }
+    if (comma == std::string::npos) break;
+    pos = comma + 1;
+  }
+  bool same = true;
+  for (size_t i = 0; i < COMPANION_TIMER_SLOTS; ++i) {
+    const std::string want = i < next.size() ? next[i] : std::string();
+    if (companion_timers[i].entity_id != want) { same = false; break; }
+  }
+  if (same) return;
+  for (size_t i = 0; i < COMPANION_TIMER_SLOTS; ++i) {
+    onx_subs::registry.release(onx_subs::owner(onx_subs::Kind::ASSIST, 8 + i));
+    companion_timers[i] = EntityDetailState{};
+  }
+  if (api == nullptr) return;
+  for (size_t i = 0; i < next.size(); ++i) {
+    companion_timers[i].entity_id = next[i];
+    onx_subs::registry.acquire(api, onx_subs::owner(onx_subs::Kind::ASSIST, 8 + i), next[i], "timers",
+                               [i](esphome::StringRef raw) {
+      DeviceSlotStateUpdater::apply_timers_attribute(companion_timers[i], raw.str());
+    });
+  }
+}
 
 inline void flush_normal_light_feedback_window(size_t ui_slot, const std::string &entity_id) {
   if (ui_slot >= normal_light_feedback_windows.size() || normal_light_feedback_window_active(ui_slot)) {

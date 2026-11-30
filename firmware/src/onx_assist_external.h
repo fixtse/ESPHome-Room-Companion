@@ -1,10 +1,12 @@
 #pragma once
 // Follow the activity attribute of a Home Assistant Assist activity sensor.
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
 #include <string>
+#include <vector>
 
 #ifndef ONX_ASSIST_EXTERNAL_TEST
 #include "custom_logic_entity_sub.h"
@@ -148,7 +150,9 @@ struct Config {
 inline Config config;
 inline bool loaded = false;
 inline esphome::ESPPreferenceObject preference;
-inline Tracker tracker;
+inline constexpr size_t MAX_FEEDS = 5;  // Up to 4 from integration + 1 optional manual override.
+inline Tracker trackers[MAX_FEEDS];
+inline std::vector<std::string> companion_entities;
 inline std::string source_entity;
 
 // Set by features/assist_ui.yaml: shows an accepted event on the overlay.
@@ -166,39 +170,63 @@ inline void load() {
   Config saved{};
   if (preference.load(&saved) && saved.magic == 0x4F4E5853) {
     saved.entity[128] = 0;
-    if (valid_entity(saved.entity)) config = saved;
+    const std::string saved_entity = saved.entity;
+    const std::string legacy_tail = "_assist_display";
+    const bool legacy = saved_entity.size() > legacy_tail.size() &&
+                        saved_entity.compare(saved_entity.size() - legacy_tail.size(), legacy_tail.size(), legacy_tail) == 0;
+    if (!legacy && valid_entity(saved_entity)) config = saved;
   }
   loaded = true;
 }
 inline std::string entity() { load(); return config.entity; }
-inline bool configured() { load(); return config.entity[0] != 0; }
-
-constexpr onx_subs::Owner OWNER = onx_subs::owner(onx_subs::Kind::ASSIST, 0);
+inline bool configured() { load(); return config.entity[0] != 0 || !companion_entities.empty(); }
 
 inline void subscribe(esphome::api::APIServer *api) {
   load();
-  tracker.reset();
+  for (auto &t : trackers) t.reset();
   source_entity.clear();
-  const std::string display = config.entity;
-  if (display.empty() || api == nullptr) { onx_subs::registry.release(OWNER); return; }
-  onx_subs::registry.release(OWNER);
-  onx_subs::registry.acquire(api, OWNER, display, "activity", [](esphome::StringRef raw) {
-    Parsed parsed;
-    if (!parse(raw.str(), parsed)) {
-      tracker.reset();
-      source_entity.clear();
-      if (active) on_event(Event::IDLE, "");
-      return;
-    }
-    source_entity = parsed.source;
-    if (!tracker.accept(parsed)) return;
-    // Only an open conversation can end (a second idle would restart the close delay).
-    if (parsed.event == Event::IDLE && !active) return;
-    if (parsed.event == Event::ERROR && !active && !session) return;
-    last_event_ms = esphome::millis();
-    on_event(parsed.event, parsed.text);
-  });
+  for (size_t i = 0; i < MAX_FEEDS; ++i) onx_subs::registry.release(onx_subs::owner(onx_subs::Kind::ASSIST, i));
+  if (api == nullptr) return;
+  std::vector<std::string> targets;
+  if (config.entity[0] != 0) targets.emplace_back(config.entity);
+  for (const auto &e : companion_entities) {
+    if (targets.size() >= MAX_FEEDS) break;
+    if (std::find(targets.begin(), targets.end(), e) == targets.end()) targets.push_back(e);
+  }
+  for (size_t i = 0; i < targets.size(); ++i) {
+    onx_subs::registry.acquire(api, onx_subs::owner(onx_subs::Kind::ASSIST, i), targets[i], "activity",
+                               [i](esphome::StringRef raw) {
+      Parsed parsed;
+      if (!parse(raw.str(), parsed)) {
+        trackers[i].reset();
+        if (active) on_event(Event::IDLE, "");
+        return;
+      }
+      if (!parsed.source.empty()) source_entity = parsed.source;
+      if (!trackers[i].accept(parsed)) return;
+      // Only an open conversation can end (a second idle would restart the close delay).
+      if (parsed.event == Event::IDLE && !active) return;
+      if (parsed.event == Event::ERROR && !active && !session) return;
+      last_event_ms = esphome::millis();
+      on_event(parsed.event, parsed.text);
+    });
+  }
+}
 
+inline void set_companion_feeds(esphome::api::APIServer *api, const std::string &csv) {
+  std::vector<std::string> next;
+  size_t pos = 0;
+  while (pos < csv.size() && next.size() < MAX_FEEDS - 1) {
+    size_t comma = csv.find(',', pos);
+    std::string item = csv.substr(pos, comma == std::string::npos ? std::string::npos : comma - pos);
+    if (!item.empty() && valid_entity(item) && std::find(next.begin(), next.end(), item) == next.end())
+      next.push_back(std::move(item));
+    if (comma == std::string::npos) break;
+    pos = comma + 1;
+  }
+  if (next == companion_entities) return;
+  companion_entities = std::move(next);
+  subscribe(api);
 }
 
 // Seconds the reply stays on screen after the satellite goes idle (1-30).
