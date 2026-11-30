@@ -2403,13 +2403,39 @@ __attribute__((noinline)) inline void build_timers(const std::string &preferred,
       controls.push_back({LV_SYMBOL_PLAY, ringing ? "Restart" : "Start", true, [e]() { request(e, "timer.start", "", "active", "state"); }});
     }
   }
-  const int other_count = running_count - (running(t) ? 1 : 0);
-  const int bh = P(64), gap = P(8);
-  const int controls_y = col.bottom() - (controls.empty() ? 0 : bh);
-  const int indicator_y = controls_y - (other_count > 0 ? line(fonts.small) + gap : 0);
-  if (other_count > 0)
-    text(root, std::to_string(other_count) + (other_count == 1 ? " other timer" : " other timers"),
-         fonts.small, MUTED(), col.x, indicator_y, col.w, LV_TEXT_ALIGN_CENTER);
+  // Other timers below (tap to focus) when there are no action buttons;
+  // otherwise show a compact count above the action buttons.
+  std::vector<TimerItem> others;
+  for (int i = 0; i < int(items.size()); ++i)
+    if (i != focus && running(items[i])) others.push_back(items[i]);
+  const int other_count = int(others.size());
+  const int bh = P(64), rh = P(52), gap = P(8);
+  const int bottom = col.bottom();
+  int controls_y = bottom, indicator_y = bottom, rows = 0;
+  if (controls.empty()) {
+    const int min_ring = P(150);
+    if (!landscape) {
+      rows = std::min<int>(others.size(), 2);
+      auto ring_space = [&](int n) { return bottom - y - n * (rh + gap) - P(6); };
+      while (rows > 0 && ring_space(rows) < min_ring) --rows;
+      controls_y = bottom - rows * (rh + gap);
+    } else {
+      rows = std::min<int>(others.size(), std::max(0, (bottom - y) / (rh + gap)));
+      controls_y = bottom - rows * (rh + gap);
+    }
+    indicator_y = controls_y;
+    if (rows == 0 && other_count > 0) {
+      indicator_y = controls_y - (line(fonts.small) + gap);
+      text(root, std::to_string(other_count) + (other_count == 1 ? " other timer" : " other timers"),
+           fonts.small, MUTED(), col.x, indicator_y, col.w, LV_TEXT_ALIGN_CENTER);
+    }
+  } else {
+    controls_y = bottom - bh;
+    indicator_y = controls_y - (other_count > 0 ? line(fonts.small) + gap : 0);
+    if (other_count > 0)
+      text(root, std::to_string(other_count) + (other_count == 1 ? " other timer" : " other timers"),
+           fonts.small, MUTED(), col.x, indicator_y, col.w, LV_TEXT_ALIGN_CENTER);
+  }
   // Ring.
   const Rect ring_area = landscape ? Rect{pad, pad, W * 48 / 100 - pad, H - 2 * pad}
                                    : Rect{pad, y, W - 2 * pad, (controls.empty() ? indicator_y : indicator_y - P(14)) - y};
@@ -2450,7 +2476,36 @@ __attribute__((noinline)) inline void build_timers(const std::string &preferred,
       timer_button(root, {col.x + i * (bw + gap), controls_y, i == n - 1 ? col.w - (n - 1) * (bw + gap) : bw, bh},
                    controls[i].symbol, controls[i].caption, controls[i].primary, controls[i].fn);
   }
-
+  // Other timer rows (shown only when there are no action buttons).
+  int ry = controls_y;
+  for (int i = 0; i < rows; ++i, ry += rh + gap) {
+    const auto &o = others[i];
+    lv_obj_t *row = box(root, col.x, ry, col.w, rh, CARD(), P(14));
+    const int rp = P(14), dot = P(22);
+    lv_obj_t *mini = lv_arc_create(row);
+    lv_obj_set_size(mini, dot, dot);
+    lv_obj_set_pos(mini, rp, (rh - dot) / 2);
+    lv_arc_set_rotation(mini, 270);
+    lv_arc_set_bg_angles(mini, 0, 360);
+    lv_arc_set_range(mini, 0, 1000);
+    lv_arc_set_value(mini, o.total > 0 ? int(std::clamp(o.left / o.total, 0.0, 1.0) * 1000) : 1000);
+    lv_obj_set_style_arc_width(mini, P(3), LV_PART_MAIN);
+    lv_obj_set_style_arc_width(mini, P(3), LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(mini, lv_color_hex(TRACK()), LV_PART_MAIN);
+    lv_obj_set_style_arc_color(mini, lv_color_hex(o.state == "paused" ? SOFT_TEXT() : accent()), LV_PART_INDICATOR);
+    lv_obj_set_style_opa(mini, LV_OPA_TRANSP, LV_PART_KNOB);
+    lv_obj_set_style_bg_opa(mini, LV_OPA_TRANSP, LV_PART_MAIN);
+    lv_obj_set_style_pad_all(mini, 0, LV_PART_MAIN);
+    lv_obj_remove_flag(mini, static_cast<lv_obj_flag_t>(LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE));
+    const std::string left = o.state == "ringing" ? "0:00" : onx_timer::countdown(o.left);
+    const int lw = text_width(left, fonts.body) + P(2);
+    text(row, o.name, fonts.small, SOFT_TEXT(), rp + dot + P(12), (rh - line(fonts.small)) / 2, col.w - rp * 2 - dot - P(20) - lw);
+    auto *value_label = text(row, left, fonts.body, o.state == "ringing" ? accent() : TEXT(), col.w - rp - lw, (rh - line(fonts.body)) / 2, lw);
+    timer_visuals.push_back({o.key, value_label, mini, nullptr, 0, -1, left});
+    interactive(row);
+    const std::string key = o.key;
+    on(row, LV_EVENT_CLICKED, [key](lv_event_t *) { if (allowed()) { timers.focus = key; built_signature.clear(); } });
+  }
 }
 // Countdown updates preserve the object tree, especially the list and action
 // buttons. Only changes to timer identity/state/layout rebuild the screen.

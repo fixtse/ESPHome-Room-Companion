@@ -1415,12 +1415,19 @@ static const char PANEL_JS[] = R"ONXPANEL(
    const y=col.y+nf.lh+F.small.lh+P(14),controls=[];
    if(ready&&(!t.external||t.voice)&&(state==='active'||state==='paused'))controls.push(['stop','Stop',false],[state==='active'?'pause':'play',state==='active'?'Pause':'Resume',true],['plus','1 min',false]);
    else if(ready&&!t.external)controls.push(['play',ringing?'Restart':'Start',true]);
-   const bh=P(64),gap=P(8),others=t.other_count||0;
-   const controlsY=bottomOf(col)-(controls.length?bh:0);
-   const indicatorY=controlsY-(others?F.small.lh+gap:0);
-   if(others){
-    symbol('list',col.x+col.w-P(18),col.y+P(18),TEXT);
-    text(others+(others===1?' other timer':' other timers'),F.small,MUTED,col.x,indicatorY,col.w,'center');
+   const bh=P(64),rh=P(52),gap=P(8),otherList=Array.isArray(t.others)?t.others:[],others=t.other_count||otherList.length;
+   const bottom=bottomOf(col);
+   let controlsY=bottom,indicatorY=bottom,rows=0;
+   if(others)symbol('list',col.x+col.w-P(18),col.y+P(18),TEXT);
+   if(!controls.length){
+    const minRing=P(150);
+    rows=Math.min(otherList.length,2);
+    while(rows>0&&bottom-y-rows*(rh+gap)-P(6)<minRing)--rows;
+    controlsY=bottom-rows*(rh+gap);indicatorY=controlsY;
+    if(!rows&&others){indicatorY=controlsY-(F.small.lh+gap);text(others+(others===1?' other timer':' other timers'),F.small,MUTED,col.x,indicatorY,col.w,'center')}
+   }else{
+    controlsY=bottom-bh;indicatorY=controlsY-(others?F.small.lh+gap:0);
+    if(others)text(others+(others===1?' other timer':' other timers'),F.small,MUTED,col.x,indicatorY,col.w,'center');
    }
    const ring={x:pad,y,w:W-2*pad,h:(controls.length?indicatorY-P(14):indicatorY)-y},size=Math.max(P(100),Math.min(ring.w,ring.h,P(250)));
    const cx=ring.x+ring.w/2,ay=ring.y+(ring.h-size)/2,cy=ay+size/2,fr=ringing?1:total>0&&ready?Math.max(0,Math.min(1,left/total)):0;
@@ -1432,6 +1439,15 @@ static const char PANEL_JS[] = R"ONXPANEL(
    controls.forEach(([sym,caption,primary],i)=>{const x=col.x+i*(bw+gap),w=i===n-1?col.w-(n-1)*(bw+gap):bw,fg=primary?'#101418':TEXT;
     box(x,controlsY,w,bh,primary?ACCENT:CONTROL,P(14));const total=Math.trunc(F.symbol.lh*3/4)+P(2)+F.small.lh,top=controlsY+(bh-total)/2;
     symbol(sym,x+w/2,top-P(4)+F.symbol.lh/2,fg);text(caption,F.small,fg,x,top+Math.trunc(F.symbol.lh*3/4)+P(2),w,'center')});
+   for(let i=0,ry=controlsY;i<rows;++i,ry+=rh+gap){
+    const o=otherList[i],rp=P(14),dot=P(22);
+    box(col.x,ry,col.w,rh,CARD,P(14));
+    const mcx=col.x+rp+dot/2,mcy=ry+rh/2,mfr=o.total>0?Math.max(0,Math.min(1,o.left/o.total)):1;
+    arc(mcx,mcy,dot,P(3),0,359.9,TRACK,false);if(mfr>0)arc(mcx,mcy,dot,P(3),270,270+359.9*mfr,o.state==='paused'?SOFT:ACCENT);
+    const oLeft=o.state==='ringing'?'0:00':countdown(o.left),lw=width(oLeft,F.body)+P(2);
+    text(o.name||'',F.small,SOFT,col.x+rp+dot+P(12),ry+(rh-F.small.lh)/2,col.w-rp*2-dot-P(20)-lw);
+    text(oLeft,F.body,o.state==='ringing'?ACCENT:TEXT,col.x+col.w-rp-lw,ry+(rh-F.body.lh)/2,lw);
+   }
   };
   const buildBinary=(l,e,d,title)=>{
    const kind=d.sensor_class||'',on=d.state==='on';header(l.head,title,kind?label(kind)+' sensor':'Binary sensor');

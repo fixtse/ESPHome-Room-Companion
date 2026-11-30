@@ -241,13 +241,23 @@ inline void build(JsonObject root, const std::string &query_entity, const Contex
         if (entity == query_entity) {
           int others = 0;
           bool focused = false;
+          JsonArray other_list = timer["others"].to<JsonArray>();
           for (const auto &item : onx_panel_detail::all_timers()) {
             if (item.entity == entity && !focused) {
               focused = true;
               timer["voice"] = item.voice;
               continue;
             }
-            if (onx_panel_detail::running(item)) ++others;
+            if (onx_panel_detail::running(item)) {
+              ++others;
+              if (other_list.size() < 4) {
+                auto row = other_list.add<JsonObject>();
+                row["name"] = item.name;
+                row["state"] = item.state;
+                row["left"] = item.left;
+                row["total"] = item.total;
+              }
+            }
           }
           timer["other_count"] = others;
         }
