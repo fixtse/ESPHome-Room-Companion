@@ -631,18 +631,11 @@ inline onx_detail_view::View timer_view(const std::string &entity,const std::str
   auto result=onx_detail_view::build(entity,title);
   const auto *d=custom_logic_entity_sub::entity_detail(entity);
   if(!d)return result;
-  onx_timer::View timer;
-  if(d->voice_timer) {
-    const uint32_t age=esphome::millis()-d->timer_received_ms;
-    if(d->state!="active" || age<5000)
-      timer=onx_timer::view(d->state,d->voice_duration,d->voice_remaining,d->voice_remaining+1,1.0+age/1000.0);
-  }else{
-    time_t finish=0;
-    const bool known=custom_logic_entity_sub::parse_ha_datetime_epoch(d->timer_finishes_at,&finish) ||
-        (d->state=="idle" && custom_logic_entity_sub::parse_ha_datetime_epoch(d->timer_last_finish,&finish));
-    timer=onx_timer::view(d->state,onx_timer::duration_seconds(d->timer_duration),
-        onx_timer::duration_seconds(d->timer_remaining),onx_timer::deadline_epoch(known,finish),std::time(nullptr));
-  }
+  time_t finish=0;
+  const bool known=custom_logic_entity_sub::parse_ha_datetime_epoch(d->timer_finishes_at,&finish) ||
+      (d->state=="idle" && custom_logic_entity_sub::parse_ha_datetime_epoch(d->timer_last_finish,&finish));
+  auto timer=onx_timer::view(d->state,onx_timer::duration_seconds(d->timer_duration),
+      onx_timer::duration_seconds(d->timer_remaining),onx_timer::deadline_epoch(known,finish),std::time(nullptr));
   timer.ready &= d->available && d->received;
   result.value.text=timer.ready?onx_timer::countdown(timer.seconds_left):"--:--";
   result.context.text=!timer.ready?"Syncing":d->state=="paused"?"Paused":d->state=="idle"?"Idle":

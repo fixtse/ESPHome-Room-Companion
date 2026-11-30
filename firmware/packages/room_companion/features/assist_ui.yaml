@@ -32,8 +32,9 @@ esphome:
             // microphone, otherwise the panel's own Assist.
             onx_assist::toggle = []() {
               if (ext::configured() && (ext::session || !onx_assist::local_available)) {
-                id(assist_external_press).execute(
-                    ext::device_entity(ext::entity(), "button", ext::active ? "_assist_stop" : "_assist_start"));
+                const auto button = ext::device_entity(ext::source_entity, "button", ext::active ? "_assist_stop" : "_assist_start");
+                if (button.empty()) return;
+                id(assist_external_press).execute(button);
                 if (!ext::session) id(assist_show).execute(std::string("Starting..."));
                 ext::session = true;
                 return;
@@ -44,7 +45,7 @@ esphome:
             };
             onx_assist::stop = []() {
               if (ext::session) {
-                if (ext::active) id(assist_external_press).execute(ext::device_entity(ext::entity(), "button", "_assist_stop"));
+                if (ext::active) id(assist_external_press).execute(ext::device_entity(ext::source_entity, "button", "_assist_stop"));
                 ext::active = false;
                 id(assist_unmute_media).execute();
                 id(assist_close).execute();

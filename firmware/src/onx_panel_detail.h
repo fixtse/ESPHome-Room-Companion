@@ -2075,6 +2075,7 @@ struct TimerItem {
   double left{0}, total{0};
   bool ready{false}, helper{false};
   bool voice{false};          // One timer of a voice satellite's "Voice timer" sensor.
+  std::string voice_source;
   std::string voice_name;     // Its Assist name ("" for unnamed timers).
 };
 inline TimerItem entity_timer(const std::string &e, const EntityDetailState &d, const std::string &title) {
@@ -2084,20 +2085,12 @@ inline TimerItem entity_timer(const std::string &e, const EntityDetailState &d, 
   t.helper = has_prefix(e, "timer.");
   t.kind = t.helper ? "Timer" : d.google_timer ? "Google timer" : "Voice timer";
   onx_timer::View view;
-  if (d.voice_timer) {
-    const uint32_t age = esphome::millis() - d.timer_received_ms;
-    // Extrapolate between HA updates; marking stale data "not ready" toggled
-    // the screen signature and rebuilt (flickered) the timer screen.
-    view = onx_timer::view(d.state, d.voice_duration, d.voice_remaining, d.voice_remaining + 1, 1.0 + age / 1000.0);
-    t.total = d.voice_duration;
-  } else {
-    time_t finish = 0;
-    const bool known = custom_logic_entity_sub::parse_ha_datetime_epoch(d.timer_finishes_at, &finish) ||
-                       (d.state == "idle" && custom_logic_entity_sub::parse_ha_datetime_epoch(d.timer_last_finish, &finish));
-    view = onx_timer::view(d.state, onx_timer::duration_seconds(d.timer_duration), onx_timer::duration_seconds(d.timer_remaining),
-                           onx_timer::deadline_epoch(known, finish), std::time(nullptr));
-    t.total = onx_timer::duration_seconds(d.timer_duration);
-  }
+  time_t finish = 0;
+  const bool known = custom_logic_entity_sub::parse_ha_datetime_epoch(d.timer_finishes_at, &finish) ||
+                      (d.state == "idle" && custom_logic_entity_sub::parse_ha_datetime_epoch(d.timer_last_finish, &finish));
+  view = onx_timer::view(d.state, onx_timer::duration_seconds(d.timer_duration), onx_timer::duration_seconds(d.timer_remaining),
+                        onx_timer::deadline_epoch(known, finish), std::time(nullptr));
+  t.total = onx_timer::duration_seconds(d.timer_duration);
   t.ready = view.ready && d.available && d.received;
   t.left = view.seconds_left;
   if (!std::isfinite(t.total)) t.total = 0;
@@ -2116,7 +2109,7 @@ inline std::function<void()> voice_sentence_for(const TimerItem &t, onx_timer::A
   return [key, sentence, pending]() { if (send_timer_sentence) send_timer_sentence(key, sentence, pending); };
 }
 inline std::function<void()> voice_alarm_stop(const TimerItem &t) {
-  const auto button = onx_timer::stop_alarm_button(t.entity);
+  const auto button = onx_timer::stop_alarm_button(t.voice_source);
   if (button.empty()) return nullptr;
   return [button]() { if (press_button) press_button(button); };
 }
@@ -2143,25 +2136,24 @@ inline std::vector<TimerItem> all_timers() {
       if (d == nullptr || !d->received || !d->available) continue;
       auto title = custom_logic::ha_entity_title_from_registry_cache(e);
       title = title.empty() ? e : onx_media::display_text(title);
-      if (!d->voice_timer || d->voice_timers.empty()) { out.push_back(entity_timer(e, *d, title)); continue; }
-      // A voice satellite: its ringing alarm, then each of its timers.
-      if (d->state == "ringing") {
-        TimerItem t{e + "#ringing", e, d->timer_name.empty() ? title : d->timer_name, "Voice timer", "ringing", 0, 0, true, false};
-        t.voice = true;
-        out.push_back(t);
-      }
-      const double age = (esphome::millis() - d->timer_received_ms) / 1000.0;
+      if (d->external_timers.empty()) { out.push_back(entity_timer(e, *d, title)); continue; }
       std::vector<std::string> seen;
-      for (const auto &v : d->voice_timers) {
-        std::string key = e + '#' + v.name + '/' + std::to_string(v.duration);
+      for (const auto &timer : d->external_timers) {
+        std::string key = e + '#' + timer.name + '/' + timer.duration;
         const std::string base = key;
         for (int n = 2; std::find(seen.begin(), seen.end(), key) != seen.end(); ++n) key = base + '/' + std::to_string(n);
         seen.push_back(key);
-        TimerItem t{key, e, v.name.empty() ? "Timer" : v.name, "Voice timer", v.active ? "active" : "paused",
-                    std::max(0.0, v.remaining - (v.active ? age : 0.0)), double(v.duration), true, false};
-        t.voice = true;
-        t.voice_name = v.name;
-        out.push_back(t);
+        time_t finish = 0;
+        const bool known = custom_logic_entity_sub::parse_ha_datetime_epoch(timer.deadline, &finish);
+        const auto total = onx_timer::duration_seconds(timer.duration);
+        const auto view = onx_timer::view(timer.status, total, onx_timer::duration_seconds(timer.remaining),
+                                          onx_timer::deadline_epoch(known, finish), std::time(nullptr));
+        TimerItem item{key, e, timer.name.empty() ? title : timer.name, "External timer", timer.status,
+                       view.seconds_left, std::isfinite(total) ? total : 0, view.ready, false};
+        item.voice = !onx_timer::stop_alarm_button(timer.source).empty();
+        item.voice_source = timer.source;
+        item.voice_name = timer.name;
+        out.push_back(std::move(item));
       }
     }
   return out;
@@ -2406,28 +2398,16 @@ __attribute__((noinline)) inline void build_timers(const std::string &preferred,
       controls.push_back({LV_SYMBOL_PLAY, ringing ? "Restart" : "Start", true, [e]() { request(e, "timer.start", "", "active", "state"); }});
     }
   }
-  // Other timers below (tap to focus).
-  std::vector<TimerItem> others;
-  for (int i = 0; i < int(items.size()); ++i)
-    if (i != focus && running(items[i])) others.push_back(items[i]);
-  const int bh = P(64), rh = P(52), gap = P(8);
-  const int bottom = col.bottom();
-  int controls_y = bottom, rows = 0;
-  const int min_ring = P(150);
-  if (!landscape) {
-    rows = std::min<int>(others.size(), 2);
-    auto ring_space = [&](int n) {
-      return bottom - y - (controls.empty() ? 0 : bh + P(14)) - n * (rh + gap) - P(6);
-    };
-    while (rows > 0 && ring_space(rows) < min_ring) --rows;
-    controls_y = bottom - rows * (rh + gap) - (controls.empty() ? 0 : bh);
-  } else {
-    rows = std::min<int>(others.size(), std::max(0, (bottom - y - (controls.empty() ? 0 : bh + P(12))) / (rh + gap)));
-    controls_y = bottom - rows * (rh + gap) - (controls.empty() ? 0 : bh);
-  }
+  const int other_count = running_count - (running(t) ? 1 : 0);
+  const int bh = P(64), gap = P(8);
+  const int controls_y = col.bottom() - (controls.empty() ? 0 : bh);
+  const int indicator_y = controls_y - (other_count > 0 ? line(fonts.small) + gap : 0);
+  if (other_count > 0)
+    text(root, std::to_string(other_count) + (other_count == 1 ? " other timer" : " other timers"),
+         fonts.small, MUTED(), col.x, indicator_y, col.w, LV_TEXT_ALIGN_CENTER);
   // Ring.
   const Rect ring_area = landscape ? Rect{pad, pad, W * 48 / 100 - pad, H - 2 * pad}
-                                   : Rect{pad, y, W - 2 * pad, (controls.empty() ? controls_y : controls_y - P(14)) - y};
+                                   : Rect{pad, y, W - 2 * pad, (controls.empty() ? indicator_y : indicator_y - P(14)) - y};
   const int size = std::max(P(100), std::min({ring_area.w, ring_area.h, P(250)}));
   const int cx = ring_area.x + ring_area.w / 2, ay = ring_area.y + (ring_area.h - size) / 2;
   lv_obj_t *arc = lv_arc_create(root);
@@ -2465,36 +2445,7 @@ __attribute__((noinline)) inline void build_timers(const std::string &preferred,
       timer_button(root, {col.x + i * (bw + gap), controls_y, i == n - 1 ? col.w - (n - 1) * (bw + gap) : bw, bh},
                    controls[i].symbol, controls[i].caption, controls[i].primary, controls[i].fn);
   }
-  // Rows.
-  int ry = controls_y + (controls.empty() ? 0 : bh + gap);
-  for (int i = 0; i < rows; ++i, ry += rh + gap) {
-    const auto &o = others[i];
-    lv_obj_t *row = box(root, col.x, ry, col.w, rh, CARD(), P(14));
-    const int rp = P(14), dot = P(22);
-    lv_obj_t *mini = lv_arc_create(row);
-    lv_obj_set_size(mini, dot, dot);
-    lv_obj_set_pos(mini, rp, (rh - dot) / 2);
-    lv_arc_set_rotation(mini, 270);
-    lv_arc_set_bg_angles(mini, 0, 360);
-    lv_arc_set_range(mini, 0, 1000);
-    lv_arc_set_value(mini, o.total > 0 ? int(std::clamp(o.left / o.total, 0.0, 1.0) * 1000) : 1000);
-    lv_obj_set_style_arc_width(mini, P(3), LV_PART_MAIN);
-    lv_obj_set_style_arc_width(mini, P(3), LV_PART_INDICATOR);
-    lv_obj_set_style_arc_color(mini, lv_color_hex(TRACK()), LV_PART_MAIN);
-    lv_obj_set_style_arc_color(mini, lv_color_hex(o.state == "paused" ? SOFT_TEXT() : accent()), LV_PART_INDICATOR);
-    lv_obj_set_style_opa(mini, LV_OPA_TRANSP, LV_PART_KNOB);
-    lv_obj_set_style_bg_opa(mini, LV_OPA_TRANSP, LV_PART_MAIN);
-    lv_obj_set_style_pad_all(mini, 0, LV_PART_MAIN);
-    lv_obj_remove_flag(mini, static_cast<lv_obj_flag_t>(LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE));
-    const std::string left = o.state == "ringing" ? "0:00" : onx_timer::countdown(o.left);
-    const int lw = text_width(left, fonts.body) + P(2);
-    text(row, o.name, fonts.small, SOFT_TEXT(), rp + dot + P(12), (rh - line(fonts.small)) / 2, col.w - rp * 2 - dot - P(20) - lw);
-    auto *value_label = text(row, left, fonts.body, o.state == "ringing" ? accent() : TEXT(), col.w - rp - lw, (rh - line(fonts.body)) / 2, lw);
-    timer_visuals.push_back({o.key, value_label, mini, nullptr, 0, -1, left});
-    interactive(row);
-    const std::string key = o.key;
-    on(row, LV_EVENT_CLICKED, [key](lv_event_t *) { if (allowed()) { timers.focus = key; built_signature.clear(); } });
-  }
+
 }
 // Countdown updates preserve the object tree, especially the list and action
 // buttons. Only changes to timer identity/state/layout rebuild the screen.

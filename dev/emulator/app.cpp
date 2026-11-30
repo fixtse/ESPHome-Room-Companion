@@ -188,15 +188,23 @@ void set_field(custom_logic_entity_sub::EntityDetailState &d, const std::string 
     char stamp[32]; std::strftime(stamp, sizeof(stamp), "%Y-%m-%dT%H:%M:%S+00:00", &utc);
     d.timer_finishes_at = stamp;
   }
-  else if (k == "voice_timers") {
-    d.voice_timer = true;
-    d.timer_received_ms = lvgl_emu::now_ms();
-    d.voice_timers.clear();
-    for (JsonArrayConst timer : v.as<JsonArrayConst>())
-      d.voice_timers.push_back({timer[0].as<std::string>(), timer[1].as<uint32_t>(), timer[2].as<uint32_t>(), timer[3].as<int>() != 0});
-    if (!d.voice_timers.empty()) {
-      const auto &timer = d.voice_timers.front();
-      d.timer_name = timer.name; d.voice_duration = timer.duration; d.voice_remaining = timer.remaining;
+  else if (k == "external_timers") {
+    d.google_timer = true;
+    d.external_timers.clear();
+    for (JsonObjectConst timer : v.as<JsonArrayConst>()) {
+      const std::string status = timer["state"] | "paused";
+      const uint32_t remaining = timer["remaining"] | 0u;
+      const auto finish = std::time(nullptr) + remaining;
+      const auto utc = *std::gmtime(&finish);
+      char stamp[32]; std::strftime(stamp, sizeof(stamp), "%Y-%m-%dT%H:%M:%S+00:00", &utc);
+      d.external_timers.push_back({timer["name"] | "", status,
+          onx_timer::duration_argument(timer["duration"] | 0u), onx_timer::duration_argument(remaining),
+          status == "active" ? stamp : "", timer["source"] | ""});
+    }
+    if (!d.external_timers.empty()) {
+      const auto &timer = d.external_timers.front();
+      d.timer_name = timer.name; d.timer_duration = timer.duration;
+      d.timer_remaining = timer.remaining; d.timer_finishes_at = timer.deadline;
     }
   }
   else if (k == "forecast") {

@@ -349,26 +349,17 @@
    "entity_id": "sensor.voice_kitchen_voice_timer",
    "name": "Tea",
    "state": "active",
-   "voice_timers": [
-    [
-     "Tea",
-     300,
-     180,
-     1
-    ]
+   "external_timers": [
+    {"name":"Tea","state":"active","duration":300,"remaining":180,"source":"sensor.voice_kitchen_timer_feed"},
+    {"name":"Pasta","state":"active","duration":600,"remaining":420}
    ]
   },
   {
    "entity_id": "sensor.voice_bedroom_voice_timer",
    "name": "Coffee",
    "state": "paused",
-   "voice_timers": [
-    [
-     "Coffee",
-     600,
-     240,
-     0
-    ]
+   "external_timers": [
+    {"name":"Coffee","state":"paused","duration":600,"remaining":240}
    ]
   },
   {

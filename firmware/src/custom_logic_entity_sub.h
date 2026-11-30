@@ -386,11 +386,10 @@ struct EntityDetailState {
   bool media_player_off_transition_pending{false};
   uint32_t media_player_stop_ms{0};
   std::string timer_duration, timer_remaining, timer_finishes_at, timer_name, timer_last_finish;
-  bool voice_timer{false}, google_timer{false};
+  bool google_timer{false};
   std::string google_state;
-  double voice_duration{NAN}, voice_remaining{NAN};
-  std::vector<onx_timer::VoiceTimer> voice_timers;  // Every timer on a voice satellite.
-  uint32_t timer_received_ms{0};
+  struct ExternalTimer { std::string name, status, duration, remaining, deadline, source; };
+  std::vector<ExternalTimer> external_timers;
   float minimum{NAN}, maximum{NAN}, step{NAN}, humidity_min{NAN}, humidity_max{NAN};
 };
 static onx_memory::PagedArray<EntityDetailState, custom_logic::CONFIGURABLE_DEVICE_SLOT_COUNT> entity_details{};
@@ -416,7 +415,7 @@ inline const char *entity_offline_text(const std::string &entity_id) {
 
 inline bool is_timer_detail(const std::string &entity_id) {
   const auto *detail = entity_detail(entity_id);
-  return has_prefix(entity_id, "timer.") || (detail != nullptr && (detail->voice_timer || detail->google_timer));
+  return has_prefix(entity_id, "timer.") || (detail != nullptr && detail->google_timer);
 }
 
 inline std::vector<onx_control::Command> control_commands;
@@ -564,50 +563,23 @@ class DeviceSlotStateUpdater {
       if (field == "state") {
         if (has_prefix(this->entity_id_, "media_player.")) detail.progress.set_state(value, millis());
         detail.state = detail.google_timer ? detail.google_state : value;
-        detail.voice_timer = false;
-        detail.voice_timers.clear();
-        if (has_prefix(this->entity_id_, "sensor.") && value.size() <= 255) {
-          JsonDocument doc = custom_logic::make_psram_json_document();
-          if (deserializeJson(doc, value) == DeserializationError::Ok &&
-              doc["schema"] == "onx.timer.v1" && doc["duration"].is<double>() &&
-              doc["remaining"].is<double>()) {
-            const std::string state = doc["state"].as<std::string>();
-            const double duration = doc["duration"].as<double>();
-            const double remaining = doc["remaining"].as<double>();
-            if ((state == "active" || state == "paused" || state == "idle" || state == "ringing") &&
-                std::isfinite(duration) && std::isfinite(remaining) && duration >= 0 && remaining >= 0) {
-              detail.voice_timer = true;
-              detail.state = state;
-              detail.voice_duration = duration;
-              detail.voice_remaining = remaining;
-              detail.timer_name = doc["name"].as<std::string>();
-              detail.timer_received_ms = millis();
-              // Newer satellites also list every timer; older ones only the next.
-              detail.voice_timers.clear();
-              for (JsonArrayConst item : doc["timers"].as<JsonArrayConst>()) {
-                if (item.size() < 4 || !item[1].is<double>() || !item[2].is<double>()) continue;
-                const double d = item[1].as<double>(), r = item[2].as<double>();
-                if (!std::isfinite(d) || !std::isfinite(r) || d < 0 || r < 0 || d > 4e9 || r > 4e9) continue;
-                detail.voice_timers.push_back({item[0].as<std::string>(), uint32_t(d), uint32_t(r), item[3].as<int>() != 0});
-                if (detail.voice_timers.size() >= 8) break;
-              }
-              if (detail.voice_timers.empty() && (state == "active" || state == "paused"))
-                detail.voice_timers.push_back({detail.timer_name, uint32_t(duration), uint32_t(remaining), state == "active"});
-            }
-          }
-        }
       }
       else if (field == "timers") {
         const auto json = onx_timer::attribute_json(value);
         JsonDocument doc = custom_logic::make_psram_json_document();
         if (json.empty() || deserializeJson(doc, json) != DeserializationError::Ok || !doc.is<JsonArray>()) return;
         // Prefer ringing, then earliest running, then paused timers.
+        detail.external_timers.clear();
         JsonObjectConst best;
         int best_rank=99; double best_finish=INFINITY;
         for (JsonObjectConst timer : doc.as<JsonArrayConst>()) {
           const std::string status = timer["status"] | "";
           const int rank = status == "ringing" ? 0 : (status == "set" || status == "running" || status == "active") ? 1 : status == "paused" ? 2 : 99;
           const double finish = timer["fire_time"].is<double>() ? timer["fire_time"].as<double>() : INFINITY;
+          if (rank < 99 && detail.external_timers.size() < 8) {
+            detail.external_timers.push_back({timer["label"] | "", rank == 0 ? "ringing" : rank == 1 ? "active" : "paused",
+                timer["duration"] | "", timer["remaining"] | "", timer["local_time_iso"] | "", timer["source"] | ""});
+          }
           if (rank < best_rank || (rank == best_rank && finish < best_finish)) {best=timer;best_rank=rank;best_finish=finish;}
         }
         detail.google_timer = true;
@@ -618,7 +590,6 @@ class DeviceSlotStateUpdater {
         detail.timer_finishes_at = best["local_time_iso"] | "";
         detail.timer_name = std::string(best["label"] | "").substr(0,80);
         detail.available = detail.received = true;
-        detail.timer_received_ms = millis();
         custom_logic::set_normal_ui_device_online_state(ui_slot, true);
       }
       else if (field == "duration") detail.timer_duration = value;

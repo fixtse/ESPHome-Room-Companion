@@ -1,16 +1,5 @@
 #pragma once
-// External voice satellite display. A Home Assistant Voice PE or ReSpeaker
-// Lite (XMOS) satellite with the esp-ota "assist display" package publishes
-// its Assist pipeline as a JSON text sensor (sensor.<device>_assist_display):
-//
-//   {"schema":"onx.assist.v1","n":12,"e":"stt","t":"turn on the lights"}
-//
-// n: sequence number (a new event even when the text repeats). e: listen,
-// stt (what was heard), tts (the reply), idle or error (t: the message).
-// The satellite does the audio; this panel shows the conversation on the
-// Assist overlay (features/assist_ui.yaml). The same package adds
-// button.<device>_assist_start and button.<device>_assist_stop, which the
-// overlay's microphone and Stop buttons press.
+// Follow the activity attribute of a Home Assistant Assist activity sensor.
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -33,16 +22,12 @@ struct Parsed {
   Event event{Event::NONE};
   uint32_t sequence{0};
   std::string text;
+  std::string source;
 };
 
-inline const char *SUFFIX = "_assist_display";
-
-// "sensor.<device>_assist_display", or empty (off).
 inline bool valid_entity(const std::string &entity) {
   if (entity.empty()) return true;
-  const std::string suffix = SUFFIX;
-  if (entity.size() > 128 || entity.rfind("sensor.", 0) != 0 || entity.size() <= 7 + suffix.size()) return false;
-  if (entity.compare(entity.size() - suffix.size(), suffix.size(), suffix) != 0) return false;
+  if (entity.size() <= 7 || entity.size() > 128 || entity.rfind("sensor.", 0) != 0) return false;
   for (size_t i = 7; i < entity.size(); ++i) {
     const char c = entity[i];
     if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_')) return false;
@@ -50,17 +35,17 @@ inline bool valid_entity(const std::string &entity) {
   return true;
 }
 
-// The satellite's other entities share the display sensor's object id prefix.
-inline std::string device_entity(const std::string &display, const char *domain, const char *suffix) {
-  const std::string tail = SUFFIX;
-  if (display.size() <= 7 + tail.size()) return "";
-  return std::string(domain) + "." + display.substr(7, display.size() - 7 - tail.size()) + suffix;
+inline std::string device_entity(const std::string &source, const char *domain, const char *suffix) {
+  const std::string tail = "_assist_display";
+  if (!valid_entity(source) || source.size() <= 7 + tail.size() ||
+      source.compare(source.size() - tail.size(), tail.size(), tail) != 0) return "";
+  return std::string(domain) + "." + source.substr(7, source.size() - 7 - tail.size()) + suffix;
 }
 
 inline Event event_from(const std::string &name) {
-  if (name == "listen") return Event::LISTEN;
-  if (name == "stt") return Event::STT;
-  if (name == "tts") return Event::TTS;
+  if (name == "listening") return Event::LISTEN;
+  if (name == "transcribed") return Event::STT;
+  if (name == "speaking") return Event::TTS;
   if (name == "idle") return Event::IDLE;
   if (name == "error") return Event::ERROR;
   return Event::NONE;
@@ -145,12 +130,14 @@ struct Tracker {
 #ifndef ONX_ASSIST_EXTERNAL_TEST
 inline bool parse(const std::string &value, Parsed &out) {
   out = Parsed{};
-  if (value.empty() || value.size() > 255 || value[0] != '{') return false;
+  const auto json = onx_timer::attribute_json(value);
   JsonDocument doc = custom_logic::make_psram_json_document();
-  if (deserializeJson(doc, value) != DeserializationError::Ok || doc["schema"] != "onx.assist.v1") return false;
-  out.event = event_from(doc["e"] | "");
-  out.sequence = doc["n"] | 0u;
-  out.text = doc["t"] | "";
+  if (json.empty() || deserializeJson(doc, json) != DeserializationError::Ok ||
+      !doc["sequence"].is<uint32_t>()) return false;
+  out.event = event_from(doc["state"] | "");
+  out.sequence = doc["sequence"].as<uint32_t>();
+  out.text = doc["text"] | "";
+  out.source = doc["source"] | "";
   return out.event != Event::NONE;
 }
 
@@ -162,6 +149,7 @@ inline Config config;
 inline bool loaded = false;
 inline esphome::ESPPreferenceObject preference;
 inline Tracker tracker;
+inline std::string source_entity;
 
 // Set by features/assist_ui.yaml: shows an accepted event on the overlay.
 inline std::function<void(Event, const std::string &)> on_event = [](Event, const std::string &) {};
@@ -190,27 +178,27 @@ constexpr onx_subs::Owner OWNER = onx_subs::owner(onx_subs::Kind::ASSIST, 0);
 inline void subscribe(esphome::api::APIServer *api) {
   load();
   tracker.reset();
+  source_entity.clear();
   const std::string display = config.entity;
   if (display.empty() || api == nullptr) { onx_subs::registry.release(OWNER); return; }
   onx_subs::registry.release(OWNER);
-  onx_subs::registry.acquire(api, OWNER, display, "", [](esphome::StringRef raw) {
+  onx_subs::registry.acquire(api, OWNER, display, "activity", [](esphome::StringRef raw) {
     Parsed parsed;
-    if (!parse(raw.str(), parsed) || !tracker.accept(parsed)) return;
+    if (!parse(raw.str(), parsed)) {
+      tracker.reset();
+      source_entity.clear();
+      if (active) on_event(Event::IDLE, "");
+      return;
+    }
+    source_entity = parsed.source;
+    if (!tracker.accept(parsed)) return;
     // Only an open conversation can end (a second idle would restart the close delay).
     if (parsed.event == Event::IDLE && !active) return;
     if (parsed.event == Event::ERROR && !active && !session) return;
     last_event_ms = esphome::millis();
     on_event(parsed.event, parsed.text);
   });
-  // Home Assistant's own satellite entity says when the reply has finished
-  // (state idle), which ends the conversation even if the satellite's
-  // firmware does not report it.
-  const std::string satellite = device_entity(display, "assist_satellite", "_assist_satellite");
-  onx_subs::registry.acquire(api, OWNER, satellite, "", [](esphome::StringRef raw) {
-    if (!active || raw.str() != "idle") return;
-    last_event_ms = esphome::millis();
-    on_event(Event::IDLE, "");
-  });
+
 }
 
 // Seconds the reply stays on screen after the satellite goes idle (1-30).

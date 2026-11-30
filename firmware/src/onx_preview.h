@@ -235,14 +235,22 @@ inline void build(JsonObject root, const std::string &query_entity, const Contex
         timer["state"] = detail->state;
         timer["finishes_at"] = detail->timer_finishes_at;
         timer["remaining"] = detail->timer_remaining;
-        timer["duration"] = detail->voice_timer ? onx_timer::duration_argument(uint32_t(detail->voice_duration)) : detail->timer_duration;
-        if (detail->voice_timer) {
-          timer["voice"] = true;
-          timer["remaining"] = onx_timer::duration_argument(uint32_t(detail->voice_remaining));
-          if (detail->state == "active") timer["deadline_seconds_left"] = std::max(0.0,
-              detail->voice_remaining - (esphome::millis() - detail->timer_received_ms) / 1000.0);
-        }
+        timer["duration"] = detail->timer_duration;
         if (has_finish && c.clock_valid) timer["deadline_seconds_left"] = double(finish) - clock.timestamp;
+        if (detail->google_timer) timer["external"] = true;
+        if (entity == query_entity) {
+          int others = 0;
+          bool focused = false;
+          for (const auto &item : onx_panel_detail::all_timers()) {
+            if (item.entity == entity && !focused) {
+              focused = true;
+              timer["voice"] = item.voice;
+              continue;
+            }
+            if (onx_panel_detail::running(item)) ++others;
+          }
+          timer["other_count"] = others;
+        }
       }
       const auto now = esphome::ESPTime::from_epoch_local(c.now_epoch);
       auto projection = detail->progress;

@@ -1408,15 +1408,21 @@ static const char PANEL_JS[] = R"ONXPANEL(
    const t=v.timer||{},state=t.state||d.state||'idle',total=seconds(t.duration);
    const left=state==='paused'?seconds(t.remaining):state==='active'?num(t.deadline_seconds_left):total;
    const ready=isFinite(left),ringing=ready&&state==='active'&&left<=0;
-   let context=t.voice?'Voice timer':'Timer';if(!ready)context+=' · syncing';else if(ringing)context='Time is up';
+   let context=t.external?'External timer':'Timer';if(!ready)context+=' · syncing';else if(ringing)context='Time is up';
    else if(state==='active'){const f=clock(now+Math.round(left));if(f)context+=' · finishes '+f}else context+=state==='paused'?' · paused':' · idle';
    const pad=P(16),col={x:pad,y:pad,w:W-2*pad,h:H-2*pad},nf=fit(title,col.w,[F.title,F.body]);
    text(title,nf,TEXT,col.x,col.y,col.w);text(context,F.small,ringing?ACCENT:MUTED,col.x,col.y+nf.lh,col.w);
    const y=col.y+nf.lh+F.small.lh+P(14),controls=[];
-   if(ready&&(state==='active'||state==='paused'))controls.push(['stop','Stop',false],[state==='active'?'pause':'play',state==='active'?'Pause':'Resume',true],['plus','1 min',false]);
-   else if(ready)controls.push(['play',ringing?'Restart':'Start',true]);
-   const bh=P(64),gap=P(8),controlsY=bottomOf(col)-(controls.length?bh:0);
-   const ring={x:pad,y,w:W-2*pad,h:(controls.length?controlsY-P(14):controlsY)-y},size=Math.max(P(100),Math.min(ring.w,ring.h,P(250)));
+   if(ready&&(!t.external||t.voice)&&(state==='active'||state==='paused'))controls.push(['stop','Stop',false],[state==='active'?'pause':'play',state==='active'?'Pause':'Resume',true],['plus','1 min',false]);
+   else if(ready&&!t.external)controls.push(['play',ringing?'Restart':'Start',true]);
+   const bh=P(64),gap=P(8),others=t.other_count||0;
+   const controlsY=bottomOf(col)-(controls.length?bh:0);
+   const indicatorY=controlsY-(others?F.small.lh+gap:0);
+   if(others){
+    symbol('list',col.x+col.w-P(18),col.y+P(18),TEXT);
+    text(others+(others===1?' other timer':' other timers'),F.small,MUTED,col.x,indicatorY,col.w,'center');
+   }
+   const ring={x:pad,y,w:W-2*pad,h:(controls.length?indicatorY-P(14):indicatorY)-y},size=Math.max(P(100),Math.min(ring.w,ring.h,P(250)));
    const cx=ring.x+ring.w/2,ay=ring.y+(ring.h-size)/2,cy=ay+size/2,fr=ringing?1:total>0&&ready?Math.max(0,Math.min(1,left/total)):0;
    arc(cx,cy,size,P(14),0,359.9,CONTROL,false);if(fr>0)arc(cx,cy,size,P(14),270,270+359.9*fr,state==='paused'?SOFT:ACCENT);
    const value=!ready?'--:--':ringing?'0:00':countdown(left),vf=fit(value,size-2*P(14)-P(16),[F.big,F.title]);
