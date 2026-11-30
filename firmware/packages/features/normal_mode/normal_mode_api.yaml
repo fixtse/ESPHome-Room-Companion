@@ -25,7 +25,8 @@ api:
       then:
         - lambda: |-
             // Messages go to the notification centre (the full-screen popup was removed).
-            onx_notification::center.add(title,message,timeout_seconds,image_url,millis());
+            onx_notification::center.add(title, message, timeout_seconds, image_url, millis(),
+                                         !onx_power::sleeping && !onx_power::waking);
     - action: apply_preset
       description: Switch the panel's controls to a saved preset by name.
       variables:

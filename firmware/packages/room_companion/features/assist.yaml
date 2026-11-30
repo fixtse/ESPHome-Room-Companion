@@ -182,7 +182,8 @@ voice_assistant:
     - lambda: |-
         onx_panel_detail::timers.focus = "local:" + timer.id;
         onx_panel_detail::timers.dismissed = false;
-    - script.execute: timer_show
+    - lambda: |-
+        if (!onx_power::sleeping && !onx_power::waking) id(timer_show).execute();
   on_timer_updated:
     - script.execute: timer_sync
     - lambda: |-

@@ -169,7 +169,7 @@ struct Center {
   std::function<void()> changed;
   void notify() {++revision;if(changed)changed();}
   // Returns the new item's id, or 0 for an empty message.
-  uint32_t add(const std::string &heading,const std::string &text,int seconds,const std::string &image,uint32_t now) {
+  uint32_t add(const std::string &heading,const std::string &text,int seconds,const std::string &image,uint32_t now,bool show_toast=true) {
     if(text.empty() && heading.empty())return 0;
     CenterItem item;
     item.id=next_id++;item.received_ms=now;
@@ -189,11 +189,11 @@ struct Center {
     items.push_front(std::move(item));
     while(items.size()>LIMIT)items.pop_back();
     // The banner stays briefly; timeout_seconds 0 keeps it until opened.
-    toast_id=items.front().id;
+    toast_id=show_toast?items.front().id:0;
     toast_until=now+static_cast<uint32_t>(seconds<=0?30:std::min(seconds,30))*1000;
     if(toast_until==0)toast_until=1;
     notify();
-    return toast_id;
+    return items.front().id;
   }
   CenterItem *find(uint32_t item_id) {
     for(auto &item:items)if(item.id==item_id)return &item;

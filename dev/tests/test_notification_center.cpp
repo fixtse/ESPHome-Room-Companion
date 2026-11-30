@@ -21,4 +21,10 @@ int main() {
   assert(center.items.size()==6);
   assert(center.dismiss(latest));
   assert(center.find(latest)==nullptr);
+
+  const auto silent = center.add("While asleep", "Keep for later", 60, "", 900, false);
+  assert(silent != 0 && center.find(silent) && !center.find(silent)->read);
+  assert(!center.toast_visible(900));
+  const auto awake = center.add("After waking", "Show a banner", 60, "", 1000);
+  assert(center.toast_id == awake && center.toast_visible(1000));
 }

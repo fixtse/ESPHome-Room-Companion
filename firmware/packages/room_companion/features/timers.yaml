@@ -186,7 +186,11 @@ script:
   - id: timer_show
     then:
       - lambda: |-
-          if (onx_power::sleeping && id(low_power_sleep).state) id(low_power_sleep).turn_off();
+          if (onx_power::sleeping && id(low_power_sleep).state) {
+            id(low_power_sleep).turn_off();
+          } else if (!onx_power::waking && id(screen_off_state)) {
+            id(ha_screen_off).turn_off();
+          }
           if (id(ui_presenter)->is_standby_active()) id(exit_standby_mode).execute();
           id(ui_presenter)->notify_user_activity();
           onx_panel_detail::timers.overlay = true;

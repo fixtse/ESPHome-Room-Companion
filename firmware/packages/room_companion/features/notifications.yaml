@@ -147,12 +147,12 @@ interval:
       - lambda: |-
           static uint32_t seen = 0;
           auto &center = onx_notification::center;
-          // A new notification wakes the panel (low-power sleep, standby, screen off).
+          // Only banner arrivals can wake the screen from ordinary screen-off or standby.
+          const bool connected_sleep = onx_power::sleeping || onx_power::waking;
           if (center.next_id != seen) {
             const bool arrived = seen != 0 || center.next_id > 1;
             seen = center.next_id;
-            if (arrived && !center.items.empty()) {
-              if (onx_power::sleeping && id(low_power_sleep).state) id(low_power_sleep).turn_off();
+            if (arrived && !connected_sleep && !center.items.empty() && center.toast_id == center.items.front().id) {
               if (id(screen_off_state)) id(ha_screen_off).turn_off();
               // Photo idle screens and automatic media popups stay up: the banner
               // and bell show over them without stealing popup ownership.
@@ -162,6 +162,7 @@ interval:
               if (!photos && !onx_media::idle_popup.visible) id(ui_presenter)->notify_user_activity();
             }
           }
+          if (connected_sleep) return;
           onx_notification_ui::tick();
           // The stream yields while the centre (or its banner) is on screen.
           id(room_panel)->set_overlay(esphome::room_companion::OVERLAY_NOTICE, onx_notification_ui::owns_screen());

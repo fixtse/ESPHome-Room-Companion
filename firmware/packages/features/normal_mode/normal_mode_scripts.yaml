@@ -2205,9 +2205,11 @@ script:
           // of whatever view (including media player) is open and swiping to
           // close returns directly to it.
           if (!id(ui_presenter)->is_normal_mode_active() || !id(normal_ha_api_connected) ||
-              id(mode_manager)->is_provisioning_mode_enabled() || id(sleep_mode_state) || id(screen_off_state)) {
+              id(mode_manager)->is_provisioning_mode_enabled()) {
             return;
           }
+          const bool screen_asleep = onx_power::sleeping || onx_power::waking ||
+                                     id(sleep_mode_state) || id(screen_off_state);
           const auto items = onx_panel_detail::all_timers();
           if (onx_panel_detail::timers.overlay && !onx_panel_detail::timers.ringing &&
               std::none_of(items.begin(), items.end(), onx_panel_detail::running)) {
@@ -2241,7 +2243,7 @@ script:
             onx_panel_detail::timers.focus.clear();
             onx_panel_detail::timers.dismissed = false;
             id(timer_show).execute();
-          } else if (!newly_started.empty()) {
+          } else if (!screen_asleep && !newly_started.empty()) {
             onx_panel_detail::timers.focus = newly_started;
             onx_panel_detail::timers.dismissed = false;
             id(timer_show).execute();
