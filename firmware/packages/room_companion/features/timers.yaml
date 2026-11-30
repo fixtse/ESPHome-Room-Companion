@@ -42,6 +42,10 @@ esphome:
                                                        const std::string &pending) {
               id(timer_command).execute(key, sentence, pending);
             };
+            onx_panel_detail::send_feed_timer_action = [](const std::string &key, const std::string &entity,
+                const std::string &timer_id, const std::string &operation, const std::string &pending) {
+              id(timer_feed_action).execute(key, entity, timer_id, operation, pending);
+            };
             onx_panel_detail::press_button = [](const std::string &button) { id(timer_press_button).execute(button); };
             onx_panel_detail::stop_ringing = []() { id(timer_stop).execute(); };
             onx_panel_detail::close_timers = []() { id(timer_close).execute(); };
@@ -167,6 +171,45 @@ script:
             - lambda: |-
                 auto &state = onx_panel_detail::timers;
                 state.message_key = key;
+                state.message = "HA timer action failed";
+                state.message_until = millis() + 5000;
+                state.command_pending = false;
+                ESP_LOGW("panel_timer", "Timer action failed: %s", error.c_str());
+
+  # Control an opted-in Zero timer by its feed entity and stable timer ID.
+  - id: timer_feed_action
+    mode: single
+    parameters:
+      key: string
+      entity: string
+      timer_id: string
+      operation: string
+      pending: string
+    then:
+      - script.stop: timer_autoclose
+      - lambda: |-
+          auto &state = onx_panel_detail::timers;
+          state.message_key = key;
+          state.message = pending;
+          state.message_until = millis() + 15000;
+          state.command_pending = true;
+          id(ui_presenter)->notify_user_activity();
+      - homeassistant.action:
+          action: assistant_zero.control_timer
+          data:
+            entity_id: !lambda return entity;
+            timer_id: !lambda return timer_id;
+            action: !lambda return operation;
+          on_success:
+            - lambda: |-
+                auto &state = onx_panel_detail::timers;
+                if (state.message_key != key) return;
+                state.message.clear();
+                state.command_pending = false;
+          on_error:
+            - lambda: |-
+                auto &state = onx_panel_detail::timers;
+                if (state.message_key != key) return;
                 state.message = "HA timer action failed";
                 state.message_until = millis() + 5000;
                 state.command_pending = false;

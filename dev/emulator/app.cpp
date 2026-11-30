@@ -199,7 +199,8 @@ void set_field(custom_logic_entity_sub::EntityDetailState &d, const std::string 
       char stamp[32]; std::strftime(stamp, sizeof(stamp), "%Y-%m-%dT%H:%M:%S+00:00", &utc);
       d.external_timers.push_back({timer["name"] | "", status,
           onx_timer::duration_argument(timer["duration"] | 0u), onx_timer::duration_argument(remaining),
-          status == "active" ? stamp : "", timer["source"] | ""});
+          status == "active" ? stamp : "", timer["source"] | "",
+          timer["timer_id"] | "", timer["control_entity"] | ""});
     }
     if (!d.external_timers.empty()) {
       const auto &timer = d.external_timers.front();

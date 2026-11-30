@@ -388,7 +388,7 @@ struct EntityDetailState {
   std::string timer_duration, timer_remaining, timer_finishes_at, timer_name, timer_last_finish;
   bool google_timer{false};
   std::string google_state;
-  struct ExternalTimer { std::string name, status, duration, remaining, deadline, source; };
+  struct ExternalTimer { std::string name, status, duration, remaining, deadline, source, id, control_entity; };
   std::vector<ExternalTimer> external_timers;
   float minimum{NAN}, maximum{NAN}, step{NAN}, humidity_min{NAN}, humidity_max{NAN};
 };
@@ -495,7 +495,8 @@ class DeviceSlotStateUpdater {
       const double finish = timer["fire_time"].is<double>() ? timer["fire_time"].as<double>() : INFINITY;
       if (rank < 99 && detail.external_timers.size() < 8) {
         detail.external_timers.push_back({timer["label"] | "", rank == 0 ? "ringing" : rank == 1 ? "active" : "paused",
-            timer["duration"] | "", timer["remaining"] | "", timer["local_time_iso"] | "", timer["source"] | ""});
+            timer["duration"] | "", timer["remaining"] | "", timer["local_time_iso"] | "", timer["source"] | "",
+            timer["timer_id"] | "", timer["control_entity"] | ""});
       }
       if (rank < best_rank || (rank == best_rank && finish < best_finish)) { best = timer; best_rank = rank; best_finish = finish; }
     }

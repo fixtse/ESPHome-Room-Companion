@@ -246,6 +246,8 @@ inline void build(JsonObject root, const std::string &query_entity, const Contex
             if (item.entity == entity && !focused) {
               focused = true;
               timer["voice"] = item.voice;
+              timer["controllable"] = !item.control_id.empty();
+              if (!item.control_id.empty()) timer["name"] = item.name;
               continue;
             }
             if (onx_panel_detail::running(item)) {

@@ -363,6 +363,14 @@
    ]
   },
   {
+   "entity_id": "sensor.panel_zero_maria_timers_countdown",
+   "name": "Maria's Zero timers",
+   "state": "paused",
+   "external_timers": [
+    {"name":"Bread","state":"paused","duration":600,"remaining":240,"timer_id":"11111111-1111-4111-8111-111111111111","control_entity":"sensor.zero_maria_timers"}
+   ]
+  },
+  {
    "entity_id": "timer.running",
    "name": "Running helper",
    "state": "active",

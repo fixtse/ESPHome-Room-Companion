@@ -1406,6 +1406,7 @@ static const char PANEL_JS[] = R"ONXPANEL(
   const seconds=v=>{const p=String(v||'').split(':').map(Number);return p.length&&p.every(isFinite)?p.reduce((a,b)=>a*60+b,0):NaN};
   const buildTimer=(e,d,title,v)=>{
    const t=v.timer||{},state=t.state||d.state||'idle',total=seconds(t.duration);
+   title=t.name||title;
    const left=state==='paused'?seconds(t.remaining):state==='active'?num(t.deadline_seconds_left):total;
    const ready=isFinite(left),ringing=ready&&state==='active'&&left<=0;
    let context=t.external?'External timer':'Timer';if(!ready)context+=' · syncing';else if(ringing)context='Time is up';
@@ -1413,7 +1414,7 @@ static const char PANEL_JS[] = R"ONXPANEL(
    const pad=P(16),col={x:pad,y:pad,w:W-2*pad,h:H-2*pad},nf=fit(title,col.w,[F.title,F.body]);
    text(title,nf,TEXT,col.x,col.y,col.w);text(context,F.small,ringing?ACCENT:MUTED,col.x,col.y+nf.lh,col.w);
    const y=col.y+nf.lh+F.small.lh+P(14),controls=[];
-   if(ready&&(!t.external||t.voice)&&(state==='active'||state==='paused'))controls.push(['stop','Stop',false],[state==='active'?'pause':'play',state==='active'?'Pause':'Resume',true],['plus','1 min',false]);
+   if(ready&&(!t.external||t.voice||t.controllable)&&(state==='active'||state==='paused'))controls.push(['stop','Stop',false],[state==='active'?'pause':'play',state==='active'?'Pause':'Resume',true],['plus','1 min',false]);
    else if(ready&&!t.external)controls.push(['play',ringing?'Restart':'Start',true]);
    const bh=P(64),rh=P(52),gap=P(8),otherList=Array.isArray(t.others)?t.others:[],others=t.other_count||otherList.length;
    const bottom=bottomOf(col);
