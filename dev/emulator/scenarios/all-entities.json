@@ -371,6 +371,14 @@
    ]
   },
   {
+   "entity_id": "sensor.google_kitchen_timers",
+   "name": "Kitchen speaker timers",
+   "state": "active",
+   "external_timers": [
+    {"name":"Oven","state":"active","duration":1200,"remaining":720,"timer_id":"google-timer-1"}
+   ]
+  },
+  {
    "entity_id": "timer.running",
    "name": "Running helper",
    "state": "active",

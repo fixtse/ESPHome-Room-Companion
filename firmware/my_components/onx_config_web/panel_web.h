@@ -1476,6 +1476,7 @@ static const char PANEL_JS[] = R"ONXPANEL(
    text(title,nf,TEXT,col.x,col.y,col.w);text(context,F.small,ringing?ACCENT:MUTED,col.x,col.y+nf.lh,col.w);
    const y=col.y+nf.lh+F.small.lh+P(14),controls=[];
    if(ready&&(!t.external||t.voice||t.controllable)&&(state==='active'||state==='paused'))controls.push(['stop','Stop',false],[state==='active'?'pause':'play',state==='active'?'Pause':'Resume',true],['plus','1 min',false]);
+   else if(ready&&t.google_stoppable&&(state==='active'||state==='paused'||ringing))controls.push(['stop','Stop',ringing]);
    else if(ready&&!t.external)controls.push(['play',ringing?'Restart':'Start',true]);
    const bh=P(64),rh=P(52),gap=P(8),otherList=Array.isArray(t.others)?t.others:[],others=t.other_count||otherList.length;
    const bottom=bottomOf(col);

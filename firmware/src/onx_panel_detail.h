@@ -2077,7 +2077,7 @@ struct TimerItem {
   bool voice{false};          // One timer of a voice satellite's "Voice timer" sensor.
   std::string voice_source;
   std::string voice_name;     // Its Assist name ("" for unnamed timers).
-  std::string control_entity, control_id;
+  std::string control_entity, control_id, google_id;
 };
 inline TimerItem entity_timer(const std::string &e, const EntityDetailState &d, const std::string &title) {
   TimerItem t;
@@ -2105,6 +2105,7 @@ inline std::function<void(const std::string &key, const std::string &sentence, c
 inline std::function<void(const std::string &button)> press_button;
 inline std::function<void(const std::string &, const std::string &, const std::string &,
                           const std::string &, const std::string &)> send_feed_timer_action;
+inline std::function<void(const std::string &, const std::string &, const std::string &)> delete_google_timer;
 inline std::function<void()> external_timer_action(const TimerItem &t, onx_timer::Action action) {
   const std::string pending = action == onx_timer::Action::ADD_MINUTE ? "Adding 1 min..." : action == onx_timer::Action::STOP ? "Stopping..." :
                               action == onx_timer::Action::RESUME ? "Resuming..." : "Pausing...";
@@ -2155,7 +2156,7 @@ inline std::vector<TimerItem> all_timers() {
     std::vector<std::string> seen;
     for (const auto &timer : d->external_timers) {
       const bool controllable = !timer.control_entity.empty() && !timer.id.empty();
-      std::string key = e + '#' + (controllable ? timer.id : timer.name + '/' + timer.duration);
+      std::string key = e + '#' + (!timer.id.empty() ? timer.id : timer.name + '/' + timer.duration);
       const std::string base = key;
       for (int n = 2; std::find(seen.begin(), seen.end(), key) != seen.end(); ++n) key = base + '/' + std::to_string(n);
       seen.push_back(key);
@@ -2172,6 +2173,8 @@ inline std::vector<TimerItem> all_timers() {
       if (controllable) {
         item.control_entity = timer.control_entity;
         item.control_id = timer.id;
+      } else if (!item.voice && !timer.id.empty()) {
+        item.google_id = timer.id;
       }
       out.push_back(std::move(item));
     }
@@ -2219,6 +2222,14 @@ inline bool timer_quick_action(const TimerItem &t, const char **symbol, std::fun
     const bool resume = t.state == "paused";
     *symbol = resume ? LV_SYMBOL_PLAY : LV_SYMBOL_PAUSE;
     *fn = external_timer_action(t, resume ? onx_timer::Action::RESUME : onx_timer::Action::PAUSE);
+    return true;
+  }
+  if (!t.google_id.empty()) {
+    if (t.state != "active" && t.state != "paused" && t.state != "ringing") return false;
+    *symbol = LV_SYMBOL_STOP;
+    *fn = [key = t.key, entity = t.entity, id = t.google_id]() {
+      if (delete_google_timer) delete_google_timer(key, entity, id);
+    };
     return true;
   }
   if (!t.helper || !t.ready) return false;
@@ -2407,6 +2418,11 @@ __attribute__((noinline)) inline void build_timers(const std::string &preferred,
         controls.push_back({symbol, t.state == "paused" ? "Resume" : "Pause", true, std::move(action)});
       controls.push_back({LV_SYMBOL_PLUS, "1 min", false, external_timer_action(t, onx_timer::Action::ADD_MINUTE)});
     }
+  } else if (!t.google_id.empty() && (t.state == "active" || t.state == "paused" || ringing)) {
+    controls.push_back({LV_SYMBOL_STOP, "Stop", ringing,
+                        [key = t.key, entity = t.entity, id = t.google_id]() {
+                          if (delete_google_timer) delete_google_timer(key, entity, id);
+                        }});
   } else if (t.helper && t.ready) {
     const bool active = t.state == "active", paused = t.state == "paused";
     if (active || paused) {
