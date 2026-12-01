@@ -224,7 +224,13 @@ the [fixtSE ImmichFrame fork](https://github.com/fixtse/ImmichFrame):
   helpers, local Assist voice timers, and compatible Voice PE / SoundSense /
   Google Home timer sensors—even without giving them a page. Active timers show
   in a top-bar countdown chip and open a multi-timer list or countdown ring with
-  **Pause/Resume**, **+1 min**, and **Stop**.
+  **Pause/Resume**, **+1 min**, and **Stop**—also for shared Assistant Zero
+  timers, and **Stop** for Google Home timers.
+- **Timers in Home Assistant, synced both ways.** The **Timers** list stays in
+  sync with the [Room Companion integration](https://github.com/fixtse/ha-room-companion)'s
+  timer feeds, and the panel publishes its own timers (**Timer feed**, **Timer
+  entities**, **Stop timer alarm**) for the integration's timers sensor and
+  dashboard card. [Details](docs/web-configuration.md#timers-without-clutter)
 - **Rich notification center.** Send reminders, calendar alerts, or doorbell
   snapshots from Home Assistant automations with `show_message` (custom timeout
   or persistent, optional thumbnail image, HTML formatting, color emoji, and

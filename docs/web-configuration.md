@@ -164,7 +164,16 @@ are not automatically treated as timers.
 Ringing timers take priority, followed by the nearest running timer and paused
 timers. Active timers appear while browsing, or after ten idle seconds on an
 opened control. Swipe to return to browsing; an active timer can return after ten
-idle seconds. Timer control remains in Home Assistant or the originating speaker.
+idle seconds.
+
+The timer screen's controls depend on the source: Home Assistant `timer.*`
+helpers and the panel's own Assist timers have **Pause/Resume**, **+1 min** and
+**Stop**; voice satellite timers are controlled through Assist sentences, and a
+ringing one through the satellite's **Stop timer alarm** button; shared
+Assistant Zero timers in a timer feed use `assistant_zero.control_timer`; Google
+Home timers have **Stop** (`google_home.delete_timer`). Timers from other
+sources are listed without controls and stay under the control of Home
+Assistant or the originating speaker.
 Settings, scheduled sleep and a deliberately switched-off screen are not interrupted.
 
 ## Display and idle screen
