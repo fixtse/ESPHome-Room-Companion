@@ -341,15 +341,13 @@ the model number on your panel.
 
 | OpenNextion model | Touchscreen | ESPHome firmware |
 | --- | --- | --- |
-| **ONX2432G028** | 2.8 inches · 240 × 320 | [ONX2432G028.yaml](firmware/ONX2432G028.yaml) · [Wake-word variant](firmware/ONX2432G028.wake-word.yaml) · [Lite (no mic/speaker)](firmware/ONX2432G028.lite.yaml) · [Lite + Bluetooth proxy](firmware/ONX2432G028.lite-bluetooth.yaml) |
-| **ONX3248G035** | 3.5 inches · 320 × 480 | [ONX3248G035.yaml](firmware/ONX3248G035.yaml) · [Wake-word variant](firmware/ONX3248G035.wake-word.yaml) · [Lite (no mic/speaker)](firmware/ONX3248G035.lite.yaml) · [Lite + Bluetooth proxy](firmware/ONX3248G035.lite-bluetooth.yaml) |
+| **ONX2432G028** | 2.8 inches · 240 × 320 | [ONX2432G028.yaml](firmware/ONX2432G028.yaml) · [Lite (Bluetooth proxy)](firmware/ONX2432G028.lite.yaml) |
+| **ONX3248G035** | 3.5 inches · 320 × 480 | [ONX3248G035.yaml](firmware/ONX3248G035.yaml) · [Lite (Bluetooth proxy)](firmware/ONX3248G035.lite.yaml) |
 
-- **Standard** and **Wake-word** builds include Assist with a microphone and
-  speaker; the wake-word build also listens for a wake word on the panel.
-- **Lite** builds leave out the microphone and speaker for panels without them.
-- **Lite + Bluetooth proxy** builds turn the panel into an ESPHome Bluetooth
-  proxy, with [Bermuda](https://github.com/agittins/bermuda) room-presence
-  support, instead of voice.
+- **Standard** includes microphone and speaker support for Assist, with local
+  “Okay Nabu” wake-word detection enabled by default.
+- **Lite** supports panels without a microphone or speaker and includes ESPHome
+  Bluetooth Proxy with [Bermuda](https://github.com/agittins/bermuda) room presence.
 
 ## 3D-printable desktop enclosures
 
@@ -399,7 +397,7 @@ in Home Assistant for available updates. [Setup and update guide](docs/setup.md#
 Developer notes (architecture, memory budget, performance and validation
 records) are in [dev/notes/](dev/notes/). In the pinned ESPHome development
 container, run `bash dev/scripts/validate-room-companion.sh` to
-validate both models, their wake-word variants, and the extension example. Add
+validate both models, their Lite variants, and the extension example. Add
 `--compile` to build the same matrix.
 
 The README images in `docs/images/` come from the emulator and a headless

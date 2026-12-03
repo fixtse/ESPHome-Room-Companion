@@ -13,7 +13,6 @@ packages:
   board: !include packages/room_companion/boards/onx2432g028.yaml
   application: !include packages/room_companion/application.yaml
   my_extensions: !include examples/room-companion/extension.yaml
-  # wake_word: !include examples/room-companion/wake-word.yaml
 ```
 
 Room entities, screen mode, dashboard, sleep and volume are runtime settings

@@ -172,10 +172,7 @@ shortened on the satellite feed because Home Assistant limits a sensor's state
 to 255 characters. Choose **None** in **Device settings → Assist** to turn this
 off.
 
-The OTA builds use `firmware/ONX2432G028.wake-word.yaml` and
-`firmware/ONX3248G035.wake-word.yaml`, which enable local “Okay Nabu” by default.
-To add wake word to a custom build, include `firmware/examples/room-companion/wake-word.yaml`
-through `packages:` and enable its switch in Home Assistant. Detection pauses
+The standard firmware enables local “Okay Nabu” by default. Detection pauses
 when the microphone is muted or the Assist connection is unavailable.
 Local wake-word detection keeps one CPU core busy and competes with dashboard
 JPEG decoding; prefer tap-to-talk in dashboard mode. There is no echo

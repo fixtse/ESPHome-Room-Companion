@@ -1,7 +1,5 @@
-# 2.8-inch Room Companion without microphone or speaker: no Assist, wake word,
-# SoundSense or media player. Timers from Home Assistant, voice satellites and
-# Google Home still show (silently). Settings and the firmware version come
-# from ONX2432G028.yaml; only the application package differs.
+# Room Companion Lite with Bluetooth Proxy and Bermuda support.
+# Reuse the standard root's board and substitutions with the Lite packages.
 <<: !include ONX2432G028.yaml
 
 packages:

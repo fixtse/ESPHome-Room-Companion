@@ -1,8 +1,0 @@
-# 3.5-inch Room Companion without microphone or speaker, with Bluetooth Proxy
-# and Bermuda BLE trilateration support. Settings and the firmware version come
-# from ONX3248G035.yaml; only the application package differs.
-<<: !include ONX3248G035.yaml
-
-packages:
-  board: !include packages/room_companion/boards/onx3248g035.yaml
-  application: !include packages/room_companion/application_lite_bluetooth.yaml

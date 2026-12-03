@@ -88,7 +88,7 @@ Build a factory image with **ESPHome 2026.11.1**:
 
 ```bash
 docker run --rm -v "$PWD":/config -w /config \
-  ghcr.io/esphome/esphome:2026.11.1 compile firmware/ONX3248G035.wake-word.yaml
+  ghcr.io/esphome/esphome:2026.11.1 compile firmware/ONX3248G035.yaml
 ```
 
 Use `firmware/ONX3248G035.yaml` (no wake word) or `firmware/ONX2432G028.yaml` for the other

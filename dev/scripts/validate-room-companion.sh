@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run on devserv, in the pinned ESPHome container/devcontainer.
 # Validates (and with --compile, builds) both Room Companion panels,
-# including the wake-word root and the extension example.
+# including both Lite roots and the extension example.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 created_secrets=0
@@ -23,10 +23,10 @@ PY
 fi
 cat > .validation-extension.yaml <<'YAML'
 packages:
-  device: !include firmware/ONX2432G028.wake-word.yaml
+  device: !include firmware/ONX2432G028.yaml
   extension: !include firmware/examples/room-companion/extension.yaml
 YAML
-for config in firmware/ONX2432G028.yaml firmware/ONX2432G028.wake-word.yaml firmware/ONX2432G028.lite.yaml firmware/ONX3248G035.yaml firmware/ONX3248G035.wake-word.yaml firmware/ONX3248G035.lite.yaml .validation-extension.yaml; do
+for config in firmware/ONX2432G028.yaml firmware/ONX2432G028.lite.yaml firmware/ONX3248G035.yaml firmware/ONX3248G035.lite.yaml .validation-extension.yaml; do
   echo "== $config"
   esphome config "$config" > /tmp/room-companion-config.log
   if [[ "${1:-}" = --compile ]]; then esphome compile "$config"; fi

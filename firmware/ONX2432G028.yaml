@@ -1,6 +1,7 @@
 # Room Companion for the ONX2432G028: shared application on a
 # rectangular touch panel, with Assist and an optional dashboard stream.
 substitutions:
+  wake_word_restore_mode: RESTORE_DEFAULT_ON
   # Root values override the shared defaults during package merging (a board
   # profile value would lose to packages/base/fonts.yaml): media and stepper
   # symbols in proportion with the 3/4-size layout.
@@ -19,7 +20,7 @@ substitutions:
   display_update_interval: 16ms
   lcd_spi_data_rate: 40MHz
   lcd_backlight_default: 100%
-  product_firmware_version: "2026.11.1.60"
+  product_firmware_version: "2026.11.1.61"
   product_firmware_manifest_url: "https://raw.githubusercontent.com/fixtse/esp-ota/main/ota/releases/onx2432g028${firmware_variant}_manifest.yml"
   # Optional first-boot defaults for the dashboard stream (editable on Visit).
   default_dashboard_server: ""
@@ -29,3 +30,4 @@ substitutions:
 packages:
   board: !include packages/room_companion/boards/onx2432g028.yaml
   application: !include packages/room_companion/application.yaml
+  wake_word: !include examples/room-companion/wake-word.yaml
