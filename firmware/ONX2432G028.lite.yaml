@@ -5,3 +5,7 @@
 packages:
   board: !include packages/room_companion/boards/onx2432g028.yaml
   application: !include packages/room_companion/application_lite.yaml
+
+dashboard_import:
+  package_import_url: github://fixtse/ESPHome-Room-Companion/firmware/ONX2432G028.lite.yaml@main
+  import_full_config: false

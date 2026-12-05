@@ -171,7 +171,10 @@ inline void load_timer_visibility_slot(size_t i) {
 inline void load_timer_visibility() {
   if(esphome::global_preferences==nullptr)return;
   const size_t limit=custom_logic::active_slot_limit();
-  for(size_t i=timer_visibility_loaded_limit;i<limit;++i)load_timer_visibility_slot(i);
+  for(size_t i=timer_visibility_loaded_limit;i<limit;++i) {
+    load_timer_visibility_slot(i);
+    if((i & 15) == 15) custom_logic::feed_watchdog();
+  }
   if(limit>timer_visibility_loaded_limit)timer_visibility_loaded_limit=limit;
 }
 inline bool timer_hidden(size_t slot,const std::string &entity) {
@@ -265,7 +268,10 @@ inline void load_sensor_config_slot(size_t i) {
 inline void load_sensor_configs() {
   if(esphome::global_preferences==nullptr)return;
   const size_t limit=custom_logic::active_slot_limit();
-  for(size_t i=sensor_configs_loaded_limit;i<limit;++i)load_sensor_config_slot(i);
+  for(size_t i=sensor_configs_loaded_limit;i<limit;++i) {
+    load_sensor_config_slot(i);
+    if((i & 15) == 15) custom_logic::feed_watchdog();
+  }
   if(limit>sensor_configs_loaded_limit)sensor_configs_loaded_limit=limit;
 }
 inline bool save_sensor_config(size_t i,const std::string &primary,const std::string &secondary,const std::string &text,uint8_t graph) {
@@ -325,6 +331,7 @@ inline void load_playlists() {
   if(esphome::global_preferences==nullptr) return;
   const size_t limit=custom_logic::active_slot_limit();
   for(size_t i=playlists_loaded_limit;i<limit;++i) {
+    if((i & 15) == 15) custom_logic::feed_watchdog();
     playlist_preferences[i]=esphome::global_preferences->make_preference<onx_playlist::Config>(esphome::fnv1_hash("onx.playlists.v1."+std::to_string(i)));
     onx_playlist::Config saved{};
     if(!playlist_preferences[i].load(&saved) || saved.magic!=0x4F4E5851 || saved.count>onx_playlist::MAX_ENTRIES) continue;
@@ -377,6 +384,7 @@ inline void load_vacuum_rooms() {
   if(esphome::global_preferences==nullptr) return;
   const size_t limit=custom_logic::active_slot_limit();
   for(size_t i=vacuum_rooms_loaded_limit;i<limit;++i) {
+    if((i & 15) == 15) custom_logic::feed_watchdog();
     // Only vacuum entries keep room settings; others are not read at all.
     if(custom_logic::cached_device_entity_id(i).rfind("vacuum.",0)!=0) continue;
     vacuum_room_preferences[i]=vacuum_room_preference(i);
@@ -462,6 +470,7 @@ inline void load_gestures() {
   if(esphome::global_preferences==nullptr)return;
   const size_t limit=custom_logic::active_slot_limit();
   for(size_t i=gestures_loaded_limit;i<limit;++i) {
+    if((i & 15) == 15) custom_logic::feed_watchdog();
     gesture_preferences[i]=esphome::global_preferences->make_preference<onx_gesture::Config>(esphome::fnv1_hash("onx.gestures.v2."+std::to_string(i)));
     onx_gesture::Config saved{};
     if(!gesture_preferences[i].load(&saved)) {
@@ -634,6 +643,7 @@ inline void load_icons() {
   if (esphome::global_preferences == nullptr) return;
   const size_t limit = custom_logic::active_slot_limit();
   for (size_t i = icons_loaded_limit; i < limit; ++i) {
+    if ((i & 15) == 15) custom_logic::feed_watchdog();
     icon_preferences[i] = esphome::global_preferences->make_preference<StoredIcon>(
         esphome::fnv1_hash("onx.entity_icon.v1." + std::to_string(i)));
     StoredIcon stored;

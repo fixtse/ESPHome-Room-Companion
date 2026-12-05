@@ -36,6 +36,12 @@ static constexpr size_t PANEL_LOCAL_OPTION_COUNT = 2;
 static constexpr size_t MAX_HA_ENTITY_OPTION_COUNT =
     MAX_HA_ENTITY_COUNT + 1 + PANEL_LOCAL_OPTION_COUNT;
 static constexpr size_t CONFIGURABLE_DEVICE_SLOT_COUNT = onx_memory::ENTRY_COUNT;
+
+inline void feed_watchdog() {
+#ifdef USE_ESP32
+  esphome::App.feed_wdt();
+#endif
+}
 enum NormalDeviceDetailKind : int {
   NORMAL_DEVICE_DETAIL_KIND_NONE = 0,
   NORMAL_DEVICE_DETAIL_KIND_SWITCH = 1,
@@ -1025,6 +1031,7 @@ inline size_t configured_normal_device_count() {
     if (!entity_id.empty() && is_supported_normal_device_entity_id(entity_id.c_str())) {
       count++;
     }
+    if ((slot & 15) == 15) feed_watchdog();
   }
   return count;
 }
@@ -1206,6 +1213,7 @@ inline void retire_legacy_ha_catalogue() {
     snprintf(key, sizeof(key), "%u", static_cast<unsigned>(base + i));
     const auto error = nvs_erase_key(handle, key);
     ok = (error == ESP_OK || error == ESP_ERR_NVS_NOT_FOUND) && ok;
+    if ((i & 15) == 15) feed_watchdog();
   }
   char key[16];
   snprintf(key, sizeof(key), "%u", static_cast<unsigned>(HA_AREAS_PREF_KEY));
@@ -1244,6 +1252,7 @@ inline void load_ha_entities_if_needed() {
         expected_total == 0 ? 1 : (expected_total + HA_ENTITY_PREF_CHUNK_SIZE - 1) / HA_ENTITY_PREF_CHUNK_SIZE;
     bool chunks_complete = true;
     for (size_t chunk_index = 0; chunk_index < expected_chunk_count; chunk_index++) {
+      feed_watchdog();
       if (chunk_index != 0 &&
           (!ha_entity_chunk_prefs[chunk_index].load(chunk.get()) || chunk->magic != HA_ENTITY_CHUNK_MAGIC)) {
         chunks_complete = false;

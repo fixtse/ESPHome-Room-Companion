@@ -1286,11 +1286,16 @@ inline void subscribe_gesture_feedback(esphome::api::APIServer *api,size_t slot,
 // controls release their strings, history and feedback state without a reboot.
 inline void release_slot_runtime(size_t slot,const std::string &entity_id) {
   if(slot>=custom_logic::CONFIGURABLE_DEVICE_SLOT_COUNT)return;
-  auto &detail=entity_details[slot];
-  if(detail.entity_id!=entity_id) detail=EntityDetailState{};
-  if(onx_icon_state::metadata[slot].entity!=entity_id) onx_icon_state::metadata[slot].bind(entity_id);
-  if(slot<onx_sensor_view::states.size() && onx_sensor_view::configs[slot].primary!=entity_id)
-    onx_sensor_view::states[slot]=onx_sensor_view::State{};
+  if(auto *detail=entity_details.find(slot); detail!=nullptr && detail->entity_id!=entity_id) *detail=EntityDetailState{};
+  if(entity_id.empty()) {
+    if(auto *meta=onx_icon_state::metadata.find(slot); meta!=nullptr && !meta->entity.empty()) meta->bind("");
+  } else if(onx_icon_state::metadata[slot].entity!=entity_id) {
+    onx_icon_state::metadata[slot].bind(entity_id);
+  }
+  if(auto *st=onx_sensor_view::states.find(slot); st!=nullptr) {
+    const auto *cfg=onx_sensor_view::configs.find(slot);
+    if(cfg==nullptr || cfg->primary!=entity_id) *st=onx_sensor_view::State{};
+  }
 }
 
 // Releases every Home Assistant subscription a slot holds (primary entity,
@@ -1299,14 +1304,14 @@ inline void release_slot(size_t slot) {
   if(slot>=custom_logic::CONFIGURABLE_DEVICE_SLOT_COUNT)return;
   for(auto kind:{onx_subs::Kind::PRIMARY,onx_subs::Kind::SECONDARY,onx_subs::Kind::GESTURE})
     onx_subs::registry.release(onx_subs::owner(kind,slot));
-  if(slot<onx_memory::ENTRY_COUNT) onx_gesture::states[slot]=onx_gesture::State{};
+  if(auto *gs=onx_gesture::states.find(slot); gs!=nullptr) *gs=onx_gesture::State{};
   release_slot_runtime(slot,"");
 }
 
 inline void subscribe_entity(esphome::api::APIServer *api_server, size_t slot, const std::string &entity_id) {
   if (!is_valid_entity_id(entity_id)) {
     release_slot(slot);
-    ESP_LOGI(TAG, "%s has no valid dynamic HA entity subscription", custom_logic::device_slot_label(slot).c_str());
+    ESP_LOGD(TAG, "%s has no valid dynamic HA entity subscription", custom_logic::device_slot_label(slot).c_str());
     return;
   }
   // Keep listeners that already follow this entity; release anything else the
@@ -1559,9 +1564,11 @@ inline void subscribe_device_config_entities_from_selects(esphome::select::Selec
   subscribe_entity(api_server, 7, entity_id_from_select(device8_select));
   subscribe_entity(api_server, 8, entity_id_from_select(device9_select));
   subscribe_entity(api_server, 9, entity_id_from_select(device10_select));
-  for(size_t slot=10;slot<custom_logic::CONFIGURABLE_DEVICE_SLOT_COUNT;++slot) {
+  const size_t limit = custom_logic::active_slot_limit();
+  for(size_t slot=10;slot<limit;++slot) {
     custom_logic::load_device_config_if_needed(slot);
     subscribe_entity(api_server,slot,custom_logic::cached_device_entity_id(slot));
+    custom_logic::feed_watchdog();
   }
 }
 

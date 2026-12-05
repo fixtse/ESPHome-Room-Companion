@@ -13,9 +13,12 @@ esphome:
         - lambda: |-
             onx_runtime::start();
             onx_entity_config::load_icons();
+            custom_logic::feed_watchdog();
             onx_entity_config::load_display_settings();
             onx_entity_config::load_sensor_configs();
+            custom_logic::feed_watchdog();
             onx_entity_config::load_gestures();
+            custom_logic::feed_watchdog();
             id(ui_presenter)->set_standby_guard([]() {
               #ifdef USE_ROOM_COMPANION
               if (onx_panel_detail::timers.overlay) return false;
@@ -46,8 +49,10 @@ esphome:
             restore_device8_config_for_select(id(device8_config), id(api_server));
             restore_device9_config_for_select(id(device9_config), id(api_server));
             restore_device10_config_for_select(id(device10_config), id(api_server));
+            custom_logic::feed_watchdog();
             id(normal_device_count) = static_cast<int>(configured_normal_device_count());
             restore_standby_weather_config_for_select(id(standby_weather_config), id(api_server));
+            custom_logic::feed_watchdog();
             subscribe_device_config_entities_from_selects(id(device1_config), id(device2_config),
                                                           id(device3_config), id(device4_config), id(device5_config),
                                                           id(device6_config), id(device7_config), id(device8_config),
@@ -58,6 +63,7 @@ esphome:
                                                           &id(standby_weather_temperature),
                                                           &id(standby_weather_temperature_unit),
                                                           &id(standby_weather_humidity));
+            custom_logic::feed_watchdog();
             onx_clock_sensors::subscribe(id(api_server));
             onx_assist_external::subscribe(id(api_server));
             // Presets reuse the configuration page's save handler. A changed preset
