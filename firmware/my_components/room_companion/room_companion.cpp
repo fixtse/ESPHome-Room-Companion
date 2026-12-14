@@ -410,7 +410,8 @@ std::string RoomPanel::camera_target_(const std::string &entity) const {
 }
 
 bool RoomPanel::uses_webrtc_link_(const std::string &entity) const {
-  return settings_.camera_source == "webrtc" && entity.rfind("camera.", 0) == 0 && !is_page(camera_target_(entity));
+  return settings_.camera_source == "webrtc" && entity.rfind("camera.", 0) == 0 && !is_page(camera_target_(entity)) &&
+         companion_camera_(entity).empty();
 }
 
 std::string RoomPanel::webrtc_link_id_(const std::string &entity) const {
@@ -419,8 +420,12 @@ std::string RoomPanel::webrtc_link_id_(const std::string &entity) const {
 
 // The Room Companion integration serves the camera's page from Home Assistant:
 // it finds the WebRTC Camera integration or the go2rtc stream itself.
+// The WebRTC Camera source goes through it too when the panel has the
+// integration: WebRTC Camera 3.7.1 and later ignore the embed page's style
+// option, and Home Assistant pages may only be framed by Home Assistant, so
+// only the integration's page can place the embed player in the camera frame.
 std::string RoomPanel::companion_camera_(const std::string &entity) const {
-  if (settings_.camera_source != "companion") return "";
+  if (settings_.camera_source != "companion" && settings_.camera_source != "webrtc") return "";
   // configured(), not base(): the server's browser opens the page, so the panel's
   // own failed downloads (which pause base()) say nothing about it.
   const std::string base = onx_companion::configured();
@@ -433,12 +438,15 @@ std::string RoomPanel::camera_source_(const std::string &entity) const {
   if (is_page(target)) return target;
   if (settings_.camera_source == "companion") return companion_camera_(entity);
   if (settings_.camera_source == "webrtc") {
+    const std::string companion = companion_camera_(entity);
+    if (!companion.empty()) return companion;
     std::string origin = ha_origin_ ? ha_origin_() : std::string();
     while (!origin.empty() && origin.back() == '/') origin.pop_back();
     if (!is_page(origin)) return "";
-    // The integration's embed page plays the link registered for this
-    // camera: muted, always playing, without its status line or zoom.
-    // camera_page_url() adds the card's placement (its style option).
+    // Without Room Companion: the integration's embed page plays the link
+    // registered for this camera: muted, always playing, without its status
+    // line or zoom. camera_page_url() adds the card's placement (its style
+    // option, which WebRTC Camera before 3.7.1 honours).
     return origin + "/webrtc/embed?url=" + webrtc_link_id_(entity) +
            "&mode=webrtc,mse&media=video&muted=true&intersection=0&background=true&digital_ptz=false";
   }
@@ -474,9 +482,8 @@ std::string RoomPanel::camera_audio_url_(const std::string &entity) const {
   if (entity.rfind("camera.", 0) != 0) return "";
   const std::string target = camera_target_(entity);
   if (is_page(target)) return "";
-  if (settings_.camera_source == "companion") {
+  if (!companion_camera_(entity).empty()) {
     // Resolved by the integration's play_camera_audio action (see the audio action).
-    if (companion_camera_(entity).empty()) return "";
     return std::string(CAMERA_AUDIO_PREFIX) + entity + (target.empty() ? "" : "=" + target);
   }
   if (target.find("://") != std::string::npos) return target;
@@ -589,7 +596,7 @@ std::string RoomPanel::camera_page_url(const std::string &entity) const {
                100.0 * r.x / fw, 100.0 * r.y / fh, 100.0 * r.w / fw, 100.0 * r.h / fh);
     return source + "&style=" + percent_encode(style);
   }
-  if (settings_.camera_source == "companion" && !is_page(camera_target_(entity))) {
+  if (!is_page(camera_target_(entity)) && !companion_camera_(entity).empty()) {
     // The integration's page places the player itself (same parameters as /panel/camera).
     snprintf(rect, sizeof(rect), "?x=%.3f&y=%.3f&w=%.3f&h=%.3f&r=%d", 100.0 * r.x / fw, 100.0 * r.y / fh,
              100.0 * r.w / fw, 100.0 * r.h / fh, turn);

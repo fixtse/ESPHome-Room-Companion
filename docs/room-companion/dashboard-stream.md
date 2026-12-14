@@ -139,6 +139,16 @@ On the **Streamed page** tab, set the **Remote WebView server** (the dashboard
   panel's **Allow the device to perform Home Assistant actions** option, and
   the server's browser must reach Home Assistant at the address set on the
   panel's Home Assistant page.
+  WebRTC Camera 3.7.1 and later ignore the `style` option, so the player
+  fills the whole stream page instead of the camera frame. When
+  [Room Companion](https://github.com/fixtse/ha-room-companion) is set up for
+  the panel, this source therefore plays through Room Companion's camera page,
+  which frames the embed page at the camera frame's size (it still uses
+  WebRTC Camera when installed).
+  After updating WebRTC Camera, if the camera stays on its snapshot, clear the
+  Remote WebView server's browser cache (or restart it with an empty profile
+  cache): an older cached `webrtc-camera.js` cannot connect to the new
+  integration.
 - **go2rtc server (Frigate or standalone)**: enter its web address, e.g.
   `http://192.168.1.10:1984` (for Frigate, publish its port `1984`). Each
   camera plays the go2rtc stream named like its entity: `camera.front_door`

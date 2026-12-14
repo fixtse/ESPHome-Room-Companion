@@ -1277,7 +1277,11 @@ script:
           onx_companion::ensure_loaded();
           // Camera previews from Room Companion, sized to the camera frame.
           onx_media::camera_box = static_cast<int>(320 * ${ui_scale} + 0.5f);
-          onx_media::camera_live = []() { return id(room_panel)->stream_settings().camera_source == "companion"; };
+          // The WebRTC Camera source also plays through Room Companion when the panel has it.
+          onx_media::camera_live = []() {
+            const auto &source = id(room_panel)->stream_settings().camera_source;
+            return source == "companion" || (source == "webrtc" && !onx_companion::configured().empty());
+          };
           onx_media::refresh_diagnostics = []() {
             std::string g;
             auto flag = [&g](const char *name, bool on) { if (on) { if (!g.empty()) g += ','; g += name; } };
