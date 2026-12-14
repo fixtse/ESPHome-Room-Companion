@@ -47,7 +47,7 @@ const settings = {
 (async () => {
   fs.mkdirSync(dest, {recursive: true});
   const browser = await chromium.launch({headless: true, args: ['--no-sandbox']});
-  const context = await browser.newContext({viewport: {width: 1280, height: 900}, deviceScaleFactor: 2, colorScheme: 'dark'});
+  const context = await browser.newContext({viewport: {width: 1280, height: 900}, deviceScaleFactor: Number(process.env.PROMO_DPR || 2), colorScheme: 'dark'});
   const page = await context.newPage();
   const tickets = new Map();
   let ticket = 0;
