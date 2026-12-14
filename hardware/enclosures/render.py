@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Orthographic assembly renders from the same solids used for the STL export."""
 
-from math import cos, radians, sin
 from pathlib import Path
 
 import cadquery as cq
@@ -70,7 +69,7 @@ def model_view(actors, target, look, scale):
     return frame
 
 
-def render_case(panel, portrait, audio, parts, controls, gauges, path):
+def render_case(panel, portrait, audio, parts, controls, gauges, internals, path):
     width, height = (panel.width, panel.height) if portrait else (panel.height, panel.width)
     active_w, active_h = panel.active if portrait else panel.active[::-1]
     glass = rounded(0, 0, GLASS_Z, width, height, 0.7, 2.5)
@@ -84,7 +83,7 @@ def render_case(panel, portrait, audio, parts, controls, gauges, path):
     ]
     bounds = cq.Compound.makeCompound(parts).rotate((0, 0, 0), (1, 0, 0), TILT).BoundingBox()
     target = (0, (bounds.ymin + bounds.ymax) / 2, (bounds.zmin + bounds.zmax) / 2)
-    scale = max(bounds.ylen, bounds.xlen, bounds.zlen) * 0.64
+    scale = max(bounds.ylen, bounds.xlen, bounds.zlen) * 0.68
     # Show the side USB-C opening in both orientations.
     front = (110, 145 if audio else 63, -260)
     rear = (-130 if portrait else 130, 45 if portrait else 86, 250)
@@ -110,8 +109,7 @@ def render_case(panel, portrait, audio, parts, controls, gauges, path):
             routes.paste(detail, (700 * index, 0))
             labels.text((350 + 700 * index, 607), label, anchor="mm", fill=TEXT, font=font)
         routes.save(path.with_name("portrait-usb-detail.png"), optimize=True)
-        guides = (0, (height / 2 - 1.0) * cos(radians(TILT)) - 27 * sin(radians(TILT)),
-                  (height / 2 - 1.0) * sin(radians(TILT)) + 27 * cos(radians(TILT)))
+        guides = internals["mic"].rotate((0, 0, 0), (1, 0, 0), TILT).Center().toTuple()
         detail = model_view([actors[0]], guides, (60, -85, 230), 31)
         detail.save(path.with_name("mic-guide-detail.png"), optimize=True)
 

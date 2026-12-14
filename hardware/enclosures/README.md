@@ -1,17 +1,21 @@
 # Room Companion desktop enclosures
 
 Print a matching **bezel and base** and **back cover** for your panel. The
-base is built into the bezel and holds the display at a 12° lean. The printed
-power slider and BOOT and RESET buttons operate the original board controls.
-The glass sits nearly flush inside a narrow printed rim. The portrait shell
-has a shallower taper and a short cable pocket at the bottom. Audio variants
-use the same front outline, with extra room behind the top edge for the
-upward-facing mic and a rear grille for the Nextion BOX Speaker.
+base is built into the bezel and holds the display at a 23° lean, with the
+front edge on the desk. The printed power slider and BOOT and RESET buttons
+operate the original board controls. The glass sits nearly flush inside a
+narrow printed rim, on a tape ledge around all four edges. The portrait shell
+has an open plug bay under the display, and its back slopes out toward the
+base so the case is at least as hard to tip backward as the earlier 12° case.
+Audio variants use the same front outline, with the upward-facing mic just
+behind the top of the display and a rear grille for the Nextion BOX Speaker.
 
 The visible printed rim is about 2 mm wide along the sides and top. The
 portrait shell is 60.6 mm wide on the 2.8″ and 65.6 mm wide on the 3.5″.
-The corresponding desk depths are 42.4 and 44.2 mm for the plain cases,
-or 56.1 and 57.9 mm for the audio cases, excluding controls and cables.
+The corresponding desk depths are 60.8 and 64.1 mm for the plain cases,
+or 63.6 and 66.8 mm for the audio cases, excluding controls and cables. The
+landscape shells are 83.2 and 97.0 mm wide and 45.9 and 47.8 mm deep on the
+desk, or 50.2 and 52.1 mm with audio.
 
 ![Eight Room Companion enclosure variants shown from the front and back](renders/overview.png)
 
@@ -45,8 +49,9 @@ in each material with the same slicer profile and orientation as the enclosure.
 The PCB should slide in with light finger pressure. The enclosure's rear
 cover secures it once installed.
 
-The button has 0.30 mm radial clearance, the glass pocket allows 0.40 mm per
-edge, and the cover tabs allow 0.30 mm at the side walls. The mic channel is
+The button has 0.30 mm radial clearance, the glass pocket allows 0.50 mm per
+edge (0.80 mm in the first 0.35 mm, against elephant's foot), and the cover
+tabs allow 0.30 mm at the side walls. The mic channel is
 2.3 mm high for a PCB up to 1.8 mm thick, with a wider entry. Check the
 glass, buttons and cover after the parts cool completely. If the fit is
 tight, check first-layer bulge before changing the filament profile's
@@ -67,8 +72,10 @@ dimensional compensation. ABS shrinkage depends on the print setup.
 3. Test-fit the display through the front of the bezel. Line the slider's
    fork up with the board's power tab. Check that the slider reaches both
    positions and both buttons click and release. Use 0.25 mm thick removable
-   double-sided tape on the two side ledges under the black glass border.
-   Press only around the edge of the glass.
+   double-sided tape on the ledge under the black glass border: about 3 mm
+   wide at the sides, 7 mm at the top and 2 mm at the bottom, where the
+   display's flex folds behind the glass. Press only around the edge of the
+   glass.
 4. On an audio version, center the [Nextion Dual MIC Board](https://itead.cc/product/nextion-dual-mic-board/)
    inside the top wall, behind the display. Slide its PCB into the two printed
    channels from the rear, with the acoustic ports facing up. The back cover
@@ -81,11 +88,11 @@ dimensional compensation. ABS shrinkage depends on the print setup.
    Use two M2 × 6 mm thread-forming screws in the printed pilot holes.
    Check that the speaker seats against the gasket before tightening. Connect
    it to SPK and tuck the wires away from the cover rim and USB socket.
-5. In portrait, connect a low-profile 90° USB-C plug with the back cover open
-   and fit the cable into either side notch from below. Seat the cover and
-   hand-tighten four M2 × 6 mm thread-forming screws through the sides into
-   the cover tabs. In landscape the USB-C plug inserts from the left side
-   when facing the display.
+5. In portrait, connect a right-angle USB-C plug from below, through the open
+   plug bay, and lead the cable out through either side notch. Seat the cover
+   and hand-tighten four M2 × 6 mm thread-forming screws through the sides
+   into the cover tabs. In landscape the USB-C plug inserts from the side:
+   the right side when facing the 2.8″ display, the left side on the 3.5″.
 6. Set the screen orientation in Room Companion.
 
 ## Access the board controls
@@ -96,23 +103,33 @@ Remove the back cover to reach the microSD card.
 
 | Panel | Portrait, as viewed from the front | Landscape, as viewed from the front |
 | --- | --- | --- |
-| ONX2432G028 (2.8″) | BOOT, RESET and power on the right edge | BOOT, RESET and power on the underside |
+| ONX2432G028 (2.8″) | BOOT, RESET and power on the right edge | BOOT, RESET and power on the top edge |
 | ONX3248G035 (3.5″) | BOOT and RESET on the left edge, power on the right edge | BOOT and RESET on the top edge, power on the underside |
 
-Tilt the case back to reach underside controls in landscape. [2.8″ board controls](https://github.com/OpenNextion/OpenNextion-SKU-ONX2432G028/blob/main/Product%20Images/ONX2432G028-3.jpg) · [3.5″ board controls](https://open-nextion-app-store.nextion.tech/devices/onx3248g035/#interfaces)
+The 2.8″ landscape case turns the board over so all its controls face up.
+On the 3.5″ the buttons and the power switch are on opposite edges, so its
+power slider stays underneath: tilt the case back to reach it. [2.8″ board controls](https://github.com/OpenNextion/OpenNextion-SKU-ONX2432G028/blob/main/Product%20Images/ONX2432G028-3.jpg) · [3.5″ board controls](https://open-nextion-app-store.nextion.tech/devices/onx3248g035/#interfaces)
 
 ## USB-C clearance
 
-The **portrait** case takes a low-profile right-angle plug with its cable
-leaving to either side, parallel to the bottom edge of the display. Flip the
-USB-C plug to point the lead at the side you want to use. The tested
-CAD envelope has a neck up to 12.5 × 5.5 mm between 1.5 and 5.5 mm from the
-socket face, an elbow up to 18 × 9 mm through 11.8 mm from the socket face,
-and a cable up to 4.4 mm in diameter. Check the molded shoulder and strain
-relief on your cable. [Portrait USB-C cutaway](renders/portrait-usb-detail.png)
+The **portrait** case takes a right-angle plug with its cable leaving to
+either side, parallel to the bottom edge of the display. Flip the USB-C plug
+to point the lead at the side you want to use. The plug sits in an open bay
+and never reaches the desk. The tested CAD envelope has:
+
+- a neck up to 13 mm wide and **6 mm thick**, centred on the socket, for the
+  first 6 mm from the socket face. A thicker neck rests on the display's
+  flex just below the board and pushes the glass out of the bezel;
+- a body up to 10 mm thick that reaches up to 16 mm from the socket face and
+  up to 26 mm sideways from the socket centre;
+- a cable up to 5.2 mm in diameter.
+
+Check the molded shoulder and strain relief on your cable.
+[Portrait USB-C cutaway](renders/portrait-usb-detail.png)
 
 The **landscape** shell takes a straight plug through a 21 × 12 mm side
-opening. The glass extends about 1.9 mm past the socket on the 2.8″ and
+opening, on the right side of the 2.8″ and the left side of the 3.5″ when
+facing the display. The glass extends about 1.9 mm past the socket on the 2.8″ and
 7.4 mm on the 3.5″.
 
 - **2.8″** — 18 × 10 mm plug body up to 31 mm long, starting 1.5 mm from the
@@ -142,7 +159,8 @@ python hardware/enclosures/render.py
 ```
 
 All eight variants were checked against the manufacturer STEP files and the
-nominal USB-C overmold, including both portrait cable routes. The STLs were
+nominal USB-C overmold, including both portrait cable routes. The mic board
+and speaker are kept at least 0.5 mm from the board. The STLs were
 checked for closed, single-part meshes.
 Physical fit, switch actuation, cable flexibility, print settings, and audio
 performance still need to be verified on a print.

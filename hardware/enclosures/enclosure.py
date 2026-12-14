@@ -25,25 +25,43 @@ class Panel:
     buttons: tuple[tuple[float, float, float], ...]  # Button centers at the outward face
     power: tuple[float, float, float]  # Center of slider travel
     power_position: float  # Paddle offset from mid-travel in the vendor STEP
+    module: tuple[float, float, float]  # Portrait LCD module behind the glass: half width, bottom, top
+    landscape_flip: bool  # Turn the board over in landscape so its control edge faces up
+    tall_edges: tuple[tuple[float, float], tuple[float, float]]  # Portrait x and rear z of the deepest parts by each long edge
 
 
 PANELS = (
     Panel(
         "ONX2432G028", 56, 78.6, (43.2, 57.6), -2.8, -7.295, (34.625, -0.15, 1.598),
         ((9.25, -24.75, 0.968), (15.1, -24.75, 0.968)), (22.65, -24.938, 0.718), 0.75,
+        (25.0, -37.4, 31.8), True, ((-24.73, 15.3), (24.21, 15.8)),
     ),
     Panel(
         "ONX3248G035", 61, 92.44, (48.96, 73.44), 0.22, -7.213, (39, 0, 1.58),
         ((21.15, 27, 0.95), (29.15, 27, 0.95)), (24, -27.3, 0.7), -0.75,
+        (27.25, -43.73, 39.22), False, ((-26.95, 15.2), (26.46, 15.7)),
     ),
 )
-FACE = 1.16
+GLASS_Z = 0.19  # Front of the cover glass, just behind the bezel face
+GLASS_STACK = 0.93  # Cover glass and its bonded inset layer in the vendor STEP
 TAPE = 0.25
-GLASS_Z = FACE - 0.72 - TAPE
-TILT = 12
+# The tape ledge runs around all four edges of the glass.
+LEDGE_Z = GLASS_Z + GLASS_STACK + TAPE
+SEAT_GAP = 0.5  # Glass pocket clearance per edge
+FOOT_RELIEF = 0.3  # Extra clearance in the first layers against elephant's foot
+TILT = 23  # The 12 degree case raised 10 mm at the front
 WALL = 1.65
 LID = 2.8
 EPS = 0.04
+# Slope of the back cover: extra depth per mm toward the bottom, keyed by
+# (portrait, audio). The steeper portrait backs keep the 23 degree cases at
+# least as hard to tip backward as the earlier 12 degree ones.
+TAPER = {(True, False): 0.30, (True, True): 0.36, (False, False): 0.29, (False, True): 0.29}
+# Right-angle USB-C plug envelope, measured from the receptacle mouth.
+PLUG_NECK = 6.0  # Neck, up to 13 x 6 mm: a thicker one bears on the display flex
+PLUG_REACH = 16.0  # Far side of the plug body
+PLUG_BODY = 10.0  # Body thickness, centred on the receptacle
+PLUG_GAP = 0.6
 
 
 def block(x, y, z, w, h, d):
@@ -67,9 +85,18 @@ def section(x, width, points):
     return cq.Workplane("YZ", origin=(x, 0, 0)).polyline(points).close().extrude(width).val()
 
 
+def board_turn(panel, portrait):
+    """Rotation of the vendor board about Z, in degrees, inside the case."""
+    if portrait:
+        return -90
+    return 180 if panel.landscape_flip else 0
+
+
 def make_controls(panel, portrait, case_width, top, floor):
     """Captive plungers and a fork that slides over the original power tab."""
     apertures, assembled, endpoints = [], [], []
+    turn = board_turn(panel, portrait)
+    flip = -1 if turn == 180 else 1
     printable = {}
     for index, position in enumerate((*panel.buttons, panel.power)):
         slider = index == len(panel.buttons)
@@ -77,33 +104,43 @@ def make_controls(panel, portrait, case_width, top, floor):
         x -= panel.step_center_x
         z += GLASS_Z - panel.step_glass_z
         direction = 1 if y > 0 else -1
-        underside = not portrait and direction < 0
-        face = direction * case_width / 2 if portrait else (floor(z) if underside else top)
+        # Work in board coordinates; flip maps them to the case in landscape.
+        underside = not portrait and direction * flip < 0
+        face = direction * case_width / 2 if portrait else flip * (floor(z) if underside else top)
         reach = direction * (face - y)
         tip = reach - 1.05 if underside else reach + 0.85
-        shoulder = reach - WALL - (1.1 if underside else 0.35)
+        # Underside flanges stay clear of the sloping floor across their width.
+        shoulder = reach - WALL - (0.5 + 2.8 * (floor(1) - floor(0)) if underside else 0.35)
 
         def place(shape, shift=0):
             placed = shape.rotate((0, 0, 0), (1, 0, 0), -90 * direction).translate(
                 (x + shift, y, z)
             )
-            if portrait:
-                placed = placed.rotate((0, 0, 0), (0, 0, 1), -90)
+            if turn:
+                placed = placed.rotate((0, 0, 0), (0, 0, 1), turn)
             return placed
 
         if slider:
             opening = block(0, 0, -EPS, 8.3, 4.0, reach + 8)
             if underside:
                 opening = opening.fuse(block(0, 0, reach - 1.7, 9.6, 5.2, 6))
+            else:
+                # Stand proud of the side wall, with a ridge across the
+                # travel for the thumb to push against.
+                tip = reach + 1.7
             stem = block(0, 0, -0.65, 5.8, 3.4, tip + 0.65)
             flange = block(0, 0, shoulder - 1.1, 6.2, 5.6, 1.1)
             fork = block(0, 0, -0.7, 1.8, 3.6, 0.98)
-            # Add shallow grip grooves to the exposed end of the slider.
-            grooves = [
-                block(0, offset, tip - 0.23, 3.9, 0.42, 0.4)
-                for offset in (-0.8, 0, 0.8)
-            ]
-            cap = stem.fuse(flange).cut(fork, *grooves).clean()
+            if underside:
+                # Shallow grip grooves keep the recessed end off the desk.
+                grooves = [
+                    block(0, offset, tip - 0.23, 3.9, 0.42, 0.4)
+                    for offset in (-0.8, 0, 0.8)
+                ]
+                cap = stem.fuse(flange).cut(fork, *grooves).clean()
+            else:
+                ridge = block(0, 0, tip - EPS, 1.4, 3.4, 1.1 + EPS)
+                cap = stem.fuse(flange, ridge).cut(fork).clean()
             printable["power-slider"] = cap
             assembled.append(place(cap, panel.power_position))
             endpoints.extend(place(cap, shift) for shift in (-1.05, 1.05))
@@ -124,16 +161,29 @@ def make_controls(panel, portrait, case_width, top, floor):
 def make_case(panel, portrait, audio):
     width, height = (panel.width, panel.height) if portrait else (panel.height, panel.width)
     case_width = width + 4.6
-    bottom = -height / 2 - 2.7
-    if portrait:
-        bottom -= 12.5 if panel.name == "ONX2432G028" else 7.5
     top = height / 2 + 2.7
     slope = tan(radians(TILT))
-    top_depth = 34 if audio else 20
-    taper = 0.17 if portrait else 0.29
-    low = bottom - 1
+    taper = TAPER[portrait, audio]
     max_depth = 70
     span = case_width + 2
+
+    usb_x, usb_y, usb_z = panel.usb
+    usb_x -= panel.step_center_x
+    usb_z += GLASS_Z - panel.step_glass_z
+    plug_back = usb_z + PLUG_BODY / 2
+    if portrait:
+        # The front edge rests on the desk. The base rises toward the back,
+        # so it is deep enough to keep the back of the plug body clear.
+        mouth = -usb_x
+        bottom = min(mouth - PLUG_REACH - PLUG_GAP - plug_back * slope, -height / 2 - 2.7)
+    else:
+        # Keep the sloping floor clear of the deepest parts on the lower edge.
+        edge, depth = panel.tall_edges[1] if panel.landscape_flip else panel.tall_edges[0]
+        edge = -edge if panel.landscape_flip else edge
+        bottom = min(-height / 2 - 2.7, edge - WALL - 0.4 - depth * slope)
+    low = bottom - 1
+    mic_z = 15.3 if portrait else 17.0
+    top_depth = mic_z + 7.7 if audio else 20
 
     def floor(z):
         return bottom + z * slope
@@ -158,23 +208,36 @@ def make_case(panel, portrait, audio):
             (0, y, rear(y))
         )
 
-    usb_x, usb_y, usb_z = panel.usb
-    usb_x -= panel.step_center_x
-    usb_z += GLASS_Z - panel.step_glass_z
     if portrait:
-        # The reversible plug can point toward either side, with the lead
-        # dropping into the corresponding notch from beneath.
-        neck = block(usb_x + 3.5, usb_y, usb_z - 2.75, 4, 12.5, 5.5)
-        cable_y = -usb_x - 9.15
+        # The reversible plug can point toward either side. Its lead leaves
+        # through the matching side notch; both notches open to the underside.
+        body_x = usb_x + (PLUG_NECK + PLUG_REACH) / 2
+        neck = block(usb_x + (1 + PLUG_NECK) / 2, usb_y, usb_z - 3.0, PLUG_NECK - 1, 13, 6.0)
         gauges, usb_reliefs = [], []
+        notch_top = mouth - PLUG_NECK + 0.5
+        notch_low = usb_z - PLUG_BODY / 2 - 0.6
         for side in (1, -1):
-            elbow = block(usb_x + 8.65, usb_y + 2 * side, usb_z - 4.5, 6.3, 18, 9)
+            plug = block(body_x, usb_y + 9 * side, usb_z - PLUG_BODY / 2, PLUG_REACH - PLUG_NECK, 34, PLUG_BODY)
             lead = cq.Solid.makeCylinder(
-                2.2, case_width / 2 + 2 - side * usb_y - 10,
-                cq.Vector(usb_y + 10 * side, cable_y, usb_z), cq.Vector(side, 0, 0),
+                2.6, case_width / 2 + 2 - side * usb_y - 26,
+                cq.Vector(usb_y + 26 * side, -body_x, usb_z), cq.Vector(side, 0, 0),
             )
-            gauges.append(neck.fuse(elbow).rotate((0, 0, 0), (0, 0, 1), -90).fuse(lead))
-            usb_reliefs.append(block(side * case_width / 2, cable_y - 5, usb_z - 3.4, 9, 16, 6.8))
+            gauges.append(neck.fuse(plug).rotate((0, 0, 0), (0, 0, 1), -90).fuse(lead))
+            usb_reliefs.append(block(
+                side * case_width / 2, (notch_top + low - 2) / 2, notch_low,
+                2 * WALL + 2, notch_top - low + 2, PLUG_BODY + 1.2,
+            ))
+        # Open the floor under the plug so it can be fitted from below.
+        bay_front, bay_back = LEDGE_Z + 1.4, plug_back + 0.6
+        bay_top = floor(bay_back) + WALL + 0.2
+        bay = block(0, (low - 2 + bay_top) / 2, bay_front,
+                    case_width - 2 * WALL, bay_top - low + 2, bay_back - bay_front)
+        usb_reliefs.append(bay)
+        desk = section(-span / 2, span, [
+            (low - 20, -1), (floor(-1), -1), (floor(max_depth), max_depth), (low - 20, max_depth),
+        ])
+        if any(gauge.intersect(desk).Volume() > 0.01 for gauge in gauges):
+            raise ValueError("The USB-C plug reaches below the desk")
     else:
         # On the 3.5-inch panel the glass limits the width of the plug neck.
         if panel.name == "ONX3248G035":
@@ -183,29 +246,46 @@ def make_case(panel, portrait, audio):
             )
         else:
             gauge = block(usb_x + 17, usb_y, usb_z - 5, 31, 18, 10)
-        gauges = [gauge]
         start, end = usb_x + 1, case_width / 2 + 2
-        usb_reliefs = [block((start + end) / 2, usb_y, usb_z - 6, end - start, 21, 12)]
+        relief = block((start + end) / 2, usb_y, usb_z - 6, end - start, 21, 12)
+        if panel.landscape_flip:
+            # The plug enters from the other side of the turned board.
+            gauge, relief = (shape.rotate((0, 0, 0), (0, 0, 1), 180) for shape in (gauge, relief))
+        gauges, usb_reliefs = [gauge], [relief]
 
     outline = rounded(0, (top + low) / 2, 0, case_width, top - low, max_depth, 3.6)
     outer = outline.intersect(above_floor(0)).intersect(rear_limit(LID))
     interior = rounded(
-        0, (top + low) / 2, FACE + 1.5,
+        0, (top + low) / 2, LEDGE_Z + 1.4,
         case_width - 2 * WALL, top - low - 2 * WALL, max_depth, 2.1,
     ).intersect(above_floor(WALL))
 
     split = rear_limit(0)
     body = outer.intersect(split)
     cover = outer.cut(split)
-    # The glass drops in from the front, leaving two side ledges for tape.
-    seat = rounded(0, 0, -EPS, width + 0.8, height + 0.8, FACE + EPS, 2.9)
-    window = rounded(0, 0, FACE - EPS, width - 2.2, height + 0.8, 3.5, 2.5)
+    # The glass drops in from the front onto a tape ledge around all four
+    # edges. The ledge stops short of the LCD module and its folded flex.
+    seat = rounded(0, 0, -EPS, width + 2 * SEAT_GAP, height + 2 * SEAT_GAP,
+                   LEDGE_Z + EPS, 2.5 + SEAT_GAP)
+    relief_gap = SEAT_GAP + FOOT_RELIEF
+    relief = rounded(0, 0, -EPS, width + 2 * relief_gap, height + 2 * relief_gap,
+                     0.35 + EPS, 2.5 + relief_gap)
+    module_half, module_bottom, module_top = panel.module
+    window_bottom, window_top = module_bottom - 0.9, module_top + 0.5
+    window_width = 2 * (module_half + 0.5)
+    if portrait:
+        window = rounded(0, (window_bottom + window_top) / 2, LEDGE_Z - EPS,
+                         window_width, window_top - window_bottom, 3.5, 1.5)
+    else:
+        flip = -1 if panel.landscape_flip else 1
+        window = rounded(-flip * (window_bottom + window_top) / 2, 0, LEDGE_Z - EPS,
+                         window_top - window_bottom, window_width, 3.5, 1.5)
     apertures, controls, endpoints, controls_for_print = make_controls(
         panel, portrait, case_width, top, floor
     )
     # Screw into the cover's tabs from the sides. The shell stays clear so
     # the glass can pass through the rear opening during assembly.
-    fastener_rows = (bottom + 18, top - 16)
+    fastener_rows = (bottom + 22, top - 16)
     tabs, through, pilot = [], [], []
     for y in fastener_rows:
         for side in (-1, 1):
@@ -217,18 +297,23 @@ def make_case(panel, portrait, audio):
             direction = cq.Vector(-side, 0, 0)
             through.append(cq.Solid.makeCylinder(1.15, WALL + 0.24, start, direction))
             pilot.append(cq.Solid.makeCylinder(0.85, 5.7, start, direction))
-    body = body.cut(interior, seat, window, *usb_reliefs, *apertures, *through)
+    body = body.cut(interior, seat, relief, window, *usb_reliefs, *apertures, *through)
     cover = cover.fuse(*tabs).cut(*usb_reliefs, *pilot)
 
-    vent_rows = [top - 8 - i * 3.6 for i in range(3)]
+    vent_rows = [top - 8 - i * 3.6 for i in range(2 if audio and not portrait else 3)]
     if not audio:
-        vent_rows += [bottom + 17 + i * 3.6 for i in range(3)]
+        # Start the lower vents clear of the base, which rises toward the back.
+        low_vent = bottom + 21
+        while floor(rear(low_vent) + LID) + WALL + 4 > low_vent:
+            low_vent += 0.5
+        vent_rows += [low_vent + i * 3.6 for i in range(3)]
     vents = [on_cover(rounded(0, 0, -EPS, 31, 1.9, LID + 1, 0.9), y) for y in vent_rows]
     cover = cover.cut(*vents)
 
+    internals = {}
     if audio:
-        # The mic lies inside the top wall, behind the display and facing up.
-        mic_z = 26
+        # The mic lies inside the top wall, just behind the tape ledge and
+        # above the main board, facing up.
         mic_ports = [
             cq.Solid.makeCylinder(
                 0.8, WALL + 2 * EPS,
@@ -246,8 +331,8 @@ def make_case(panel, portrait, audio):
         for x in (-12, 12):
             rib = block(x, roof - 2.25, guide_front - 1.4, 3.4, 4.5 + EPS, guide_end - guide_front + 1.4)
             slot = block(x, roof - 2.35, guide_front, 3.4 + 2 * EPS, 2.3, guide_end - guide_front + EPS)
-            mouth = block(x, roof - 2.35, guide_end - 0.8, 3.4 + 2 * EPS, 2.7, 0.8 + EPS)
-            guides.append(rib.cut(slot, mouth))
+            mouth_cut = block(x, roof - 2.35, guide_end - 0.8, 3.4 + 2 * EPS, 2.7, 0.8 + EPS)
+            guides.append(rib.cut(slot, mouth_cut))
         # The side fences center the board without bearing on its components.
         fences = [
             block(x, roof - 1.75, guide_front, 1.2, 3.5 + EPS, guide_end - guide_front)
@@ -262,12 +347,14 @@ def make_case(panel, portrait, audio):
         ]
         cover = cover.fuse(*stops).cut(*vents)
         board_space = block(0, roof - 2.35, guide_front + 0.1, 47.8, 1.8, 9.8)
-        for part in (body, cover):
+        internals["mic"] = board_space
+        for part in (body, cover, *controls):
             if part.intersect(board_space).Volume() > 0.05:
                 raise ValueError("Microphone PCB pocket is obstructed")
         # The Nextion BOX Speaker's tabs are on a 36.6 mm pitch. Its own
-        # acoustic enclosure faces the grille with a thin foam gasket.
-        speaker_y = bottom + (28 if portrait else 24)
+        # 31 x 28 x 14.8 mm acoustic box faces the grille with a thin foam gasket.
+        # In landscape it sits high enough to clear the sloping floor.
+        speaker_y = mouth + 19 if portrait else bottom + 34
         grill = [
             on_cover(hole(x, y, -EPS, 2.2, LID + 1), speaker_y)
             for x in range(-10, 11, 4) for y in range(-10, 11, 4)
@@ -279,14 +366,20 @@ def make_case(panel, portrait, audio):
         )).cut(
             *grill, *(on_cover(hole(x, 0, -6.5 - EPS, 1.7, 5.9), speaker_y) for x in speaker_tabs),
         )
+        speaker = on_cover(block(0, 0, -15.8, 28, 31, 14.8), speaker_y)
+        internals["speaker"] = speaker
+        for part in (body, cover, *gauges):
+            if part.intersect(speaker).Volume() > 0.05:
+                raise ValueError("Speaker space is obstructed")
+
     parts = (body.clean(), cover.clean())
     for index, control in enumerate((*controls, *endpoints)):
         if any(part.intersect(control).Volume() > 0.05 for part in parts):
             raise ValueError(f"Printed control position {index + 1} intersects the enclosure")
-    return parts, gauges, controls, controls_for_print
+    return parts, gauges, controls, controls_for_print, internals
 
 
-def export(parts, gauges, controls, controls_for_print, panel, portrait, audio, output, previews):
+def export(parts, gauges, controls, controls_for_print, internals, panel, portrait, audio, output, previews):
     orientation = "portrait" if portrait else "landscape"
     trim = "audio" if audio else "plain"
     stem = f"{panel.name.lower()}-{orientation}-{trim}"
@@ -294,7 +387,7 @@ def export(parts, gauges, controls, controls_for_print, panel, portrait, audio, 
     # Print the canted rear face flat on the build plate.
     printable = {
         "bezel": body,
-        "back": cover.rotate((0, 0, 0), (1, 0, 0), 180 + degrees(atan(0.17 if portrait else 0.29))),
+        "back": cover.rotate((0, 0, 0), (1, 0, 0), 180 + degrees(atan(TAPER[portrait, audio]))),
     }
     printable.update(controls_for_print)
     for name, part in printable.items():
@@ -307,12 +400,13 @@ def export(parts, gauges, controls, controls_for_print, panel, portrait, audio, 
         # Retain the orientation and detail of the production guide so the
         # coupon tests the same printed channels and end fences.
         top = panel.height / 2 + 2.7
-        coupon = body.intersect(block(0, top - 2.9, 19, 53, 6, 12.5))
-        coupon = coupon.translate((0, 0, -19))
+        coupon = body.intersect(block(0, top - 2.9, 9.4, 53, 6, 12.5))
+        coupon = coupon.translate((0, 0, -9.4))
         cq.exporters.export(coupon, str(output / "stl" / "mic-guide-fit-coupon.stl"), tolerance=0.06)
     if previews:
         from render import render_case
-        render_case(panel, portrait, audio, parts, controls, gauges, output / "renders" / f"{stem}.png")
+        render_case(panel, portrait, audio, parts, controls, gauges, internals,
+                    output / "renders" / f"{stem}.png")
 
 
 @lru_cache(maxsize=2)
@@ -329,11 +423,18 @@ def clearance(shape, board):
     return distance.Value()
 
 
-def verify_fit(panel, portrait, parts, controls, gauges, step_directory):
+def place_board(panel, portrait, step_directory):
     board = read_board(step_directory / f"{panel.name}.stp")
     board = board.translate((-panel.step_center_x, 0, GLASS_Z - panel.step_glass_z))
-    if portrait:
-        board = board.rotate((0, 0, 0), (0, 0, 1), -90)
+    turn = board_turn(panel, portrait)
+    return board.rotate((0, 0, 0), (0, 0, 1), turn) if turn else board
+
+
+def verify_fit(panel, portrait, parts, controls, gauges, internals, step_directory):
+    board = place_board(panel, portrait, step_directory)
+    for name in ("mic", "speaker"):
+        if name in internals and clearance(internals[name], board) < 0.5:
+            raise ValueError(f"The {name} is within 0.5 mm of the reference board")
     for part in parts:
         if clearance(part, board) < 0.02:
             raise ValueError(f"{type(part).__name__} touches the reference board")
@@ -376,10 +477,11 @@ def main():
                 print(panel.name, orientation, trim, flush=True)
                 portrait = orientation == "portrait"
                 audio = trim == "audio"
-                parts, gauges, controls, controls_for_print = make_case(panel, portrait, audio)
+                parts, gauges, controls, controls_for_print, internals = make_case(panel, portrait, audio)
                 if args.check_step:
-                    verify_fit(panel, portrait, parts, controls, gauges, args.check_step)
-                export(parts, gauges, controls, controls_for_print, panel, portrait, audio, args.output, args.previews)
+                    verify_fit(panel, portrait, parts, controls, gauges, internals, args.check_step)
+                export(parts, gauges, controls, controls_for_print, internals, panel, portrait, audio,
+                       args.output, args.previews)
 
 
 if __name__ == "__main__":
