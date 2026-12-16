@@ -361,7 +361,7 @@ rear speaker mount. [STLs, CAD previews, and assembly guide](hardware/enclosures
 ## Get started
 
 1. [Install the firmware and connect to Wi-Fi](docs/setup.md). For a first
-   install, use the factory image for your model, built with **ESPHome 2026.11.1**.
+   install, use the factory image for your model, built with **ESPHome 2026.12.0**.
    Wi-Fi setup is available over USB or Bluetooth with Improv, or through the
    panel’s setup hotspot.
 2. Add the panel through Home Assistant’s **ESPHome** integration and enable

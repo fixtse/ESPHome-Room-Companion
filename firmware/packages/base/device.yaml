@@ -5,7 +5,7 @@ esphome:
     # Home Assistant shows the part after the dot as the model, the part before as the maker.
     name: "fixtse.ESPHome Room Companion ${project_friendly_name}${firmware_variant_label}"
     version: ${product_firmware_version}
-  min_version: 2026.11.1
+  min_version: 2026.12.0
   comment: "${project_friendly_name}"
   on_boot:
     - priority: -100

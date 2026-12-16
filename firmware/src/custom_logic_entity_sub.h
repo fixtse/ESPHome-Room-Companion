@@ -1448,9 +1448,8 @@ inline void recover_entity_states(esphome::api::APIServer *api, bool connected) 
     still_selected |= custom_logic::cached_device_entity_id(slot) == recovering_entity ||
         (custom_logic::cached_device_entity_id(slot)==onx_sensor_view::configs[slot].primary && recovering_entity==onx_sensor_view::configs[slot].secondary);
   if (!still_selected || now - recovery_started_ms > 15000) { recovering_entity.clear(); return; }
-  const auto &subscriptions = api->get_state_subs();
-  while (recovery_cursor < subscriptions.size()) {
-    const auto &sub = subscriptions[recovery_cursor];
+  while (const auto *record = api->get_state_sub(recovery_cursor)) {
+    const auto &sub = *record;
     if (sub.entity_id == nullptr || recovering_entity != sub.entity_id) { ++recovery_cursor; continue; }
     esphome::api::SubscribeHomeAssistantStateResponse request;
     request.entity_id = esphome::StringRef(sub.entity_id);
@@ -1458,7 +1457,7 @@ inline void recover_entity_states(esphome::api::APIServer *api, bool connected) 
     request.once = true;
     bool sent = false;
     for (const auto &client : api->active_clients())
-      if (client != nullptr && client->is_connection_setup()) sent |= client->send_message(request);
+      if (client != nullptr && client->is_authenticated()) sent |= client->send_message(request);
     if (sent) ++recovery_cursor;
     return; // At most one field per 100ms; retry the cursor on transport backpressure.
   }
