@@ -35,6 +35,13 @@ desk, or 50.2 and 52.1 mm with audio.
 Print **two copies of the button** and **one power slider**. The controls are
 shared by the audio and plain cases of the same panel and orientation.
 
+On the top edge of a landscape case, the buttons and slider rest on the
+board under their own weight. Buttons stand about 1.8 mm proud of the top
+when resting on their switches, and the slider about 1.9 mm plus its ridge.
+If the glass sits up to 0.5 mm low in its pocket, they still stand at least
+1 mm proud when pressed. The button diameter is limited by the 5.85 mm
+spacing between the two switches.
+
 | Panel | Orientation | Button | Power slider |
 | --- | --- | --- | --- |
 | ONX2432G028 (2.8″) | Portrait | [Button STL](stl/onx2432g028-portrait-button.stl) | [Slider STL](stl/onx2432g028-portrait-power-slider.stl) |

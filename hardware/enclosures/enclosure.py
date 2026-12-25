@@ -108,7 +108,12 @@ def make_controls(panel, portrait, case_width, top, floor):
         underside = not portrait and direction * flip < 0
         face = direction * case_width / 2 if portrait else flip * (floor(z) if underside else top)
         reach = direction * (face - y)
-        tip = reach - 1.05 if underside else reach + 0.85
+        # Controls on the top edge of a landscape case rest on the board by
+        # gravity. The glass can sit up to SEAT_GAP lower than nominal, so
+        # they stand well proud and can sink that far and still be pressed.
+        on_top = not portrait and not underside
+        sink = 0.2 + SEAT_GAP + 0.3 if on_top else 0.45
+        tip = reach - 1.05 if underside else reach + (2.0 if on_top else 0.85)
         # Underside flanges stay clear of the sloping floor across their width.
         shoulder = reach - WALL - (0.5 + 2.8 * (floor(1) - floor(0)) if underside else 0.35)
 
@@ -125,9 +130,9 @@ def make_controls(panel, portrait, case_width, top, floor):
             if underside:
                 opening = opening.fuse(block(0, 0, reach - 1.7, 9.6, 5.2, 6))
             else:
-                # Stand proud of the side wall, with a ridge across the
-                # travel for the thumb to push against.
-                tip = reach + 1.7
+                # Stand proud of the wall, with a ridge across the travel
+                # for the thumb to push against.
+                tip = reach + (2.2 if on_top else 1.7)
             stem = block(0, 0, -0.65, 5.8, 3.4, tip + 0.65)
             flange = block(0, 0, shoulder - 1.1, 6.2, 5.6, 1.1)
             fork = block(0, 0, -0.7, 1.8, 3.6, 0.98)
@@ -144,6 +149,8 @@ def make_controls(panel, portrait, case_width, top, floor):
             printable["power-slider"] = cap
             assembled.append(place(cap, panel.power_position))
             endpoints.extend(place(cap, shift) for shift in (-1.05, 1.05))
+            if on_top:
+                endpoints.extend(place(cap.translate((0, 0, -sink)), shift) for shift in (-1.05, 1.05))
         else:
             opening = hole(0, 0, -EPS, 4.8, reach + 8)
             if underside:
@@ -153,7 +160,7 @@ def make_controls(panel, portrait, case_width, top, floor):
             ).clean()
             printable["button"] = cap
             assembled.append(place(cap))
-            endpoints.append(place(cap.translate((0, 0, -0.45))))
+            endpoints.append(place(cap.translate((0, 0, -sink))))
         apertures.append(place(opening))
     return apertures, assembled, endpoints, printable
 
